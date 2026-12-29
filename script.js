@@ -1,24 +1,411 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-function renderSetupScreen() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+const VIRTUAL_W = 960;
+const VIRTUAL_H = 600;
 
-  // Background
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+const clouds = [
+  { x: 110, y: 92, scale: 1.0, speed: 12 },
+  { x: 420, y: 68, scale: 1.25, speed: 8 },
+  { x: 740, y: 115, scale: 0.85, speed: 15 },
+  { x: 910, y: 62, scale: 0.7, speed: 10 },
+];
 
-  // Title
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 40px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("NUMBER BRIDGE", canvas.width / 2, canvas.height / 2 - 20);
+const birds = [
+  { x: 220, y: 150, speed: 28, phase: 0.0, size: 1.0 },
+  { x: 260, y: 138, speed: 28, phase: 1.1, size: 0.8 },
+  { x: 650, y: 125, speed: 22, phase: 2.3, size: 0.9 },
+];
 
-  // Subtitle
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "18px system-ui, sans-serif";
-  ctx.fillText("Phase 1: Project Setup Ready", canvas.width / 2, canvas.height / 2 + 28);
+const leftFlowers = [
+  { x: 48, y: 382, color: "#fb7185" },
+  { x: 96, y: 404, color: "#facc15" },
+  { x: 142, y: 386, color: "#f472b6" },
+  { x: 184, y: 412, color: "#fde047" },
+];
+
+const rightFlowers = [
+  { x: 786, y: 392, color: "#facc15" },
+  { x: 834, y: 412, color: "#fb7185" },
+  { x: 888, y: 384, color: "#c084fc" },
+  { x: 922, y: 408, color: "#fde047" },
+];
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.height * dpr));
 }
 
-renderSetupScreen();
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+function drawSky(t) {
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, 420);
+  skyGrad.addColorStop(0, "#0ea5e9");
+  skyGrad.addColorStop(0.55, "#7dd3fc");
+  skyGrad.addColorStop(1, "#fef3c7");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, VIRTUAL_W, 430);
+
+  // Glowing sun
+  const sunX = 165;
+  const sunY = 98;
+  const pulse = 1 + Math.sin(t * 1.4) * 0.06;
+
+  const halo = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 125 * pulse);
+  halo.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+  halo.addColorStop(0.35, "rgba(253, 224, 71, 0.35)");
+  halo.addColorStop(1, "rgba(253, 224, 71, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 125 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fef9c3";
+  ctx.beginPath();
+  ctx.arc(sunX - 10, sunY - 10, 16, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCloud(x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.arc(24, -10, 26, 0, Math.PI * 2);
+  ctx.arc(54, -2, 20, 0, Math.PI * 2);
+  ctx.arc(32, 10, 22, 0, Math.PI * 2);
+  ctx.arc(10, 10, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(27, 16, 40, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBird(bird, t) {
+  const flap = Math.sin(t * 7 + bird.phase) * 5;
+  ctx.save();
+  ctx.translate(bird.x, bird.y + Math.sin(t * 2 + bird.phase) * 4);
+  ctx.scale(bird.size, bird.size);
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(-12, flap);
+  ctx.quadraticCurveTo(-5, -6, 0, 0);
+  ctx.quadraticCurveTo(5, -6, 12, flap);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawHills() {
+  // Distant mountains
+  ctx.fillStyle = "#60a5fa";
+  ctx.beginPath();
+  ctx.moveTo(0, 390);
+  ctx.quadraticCurveTo(140, 235, 310, 350);
+  ctx.quadraticCurveTo(480, 210, 670, 340);
+  ctx.quadraticCurveTo(820, 225, VIRTUAL_W, 330);
+  ctx.lineTo(VIRTUAL_W, 430);
+  ctx.lineTo(0, 430);
+  ctx.closePath();
+  ctx.fill();
+
+  // Midground green hills
+  ctx.fillStyle = "#34d399";
+  ctx.beginPath();
+  ctx.moveTo(0, 400);
+  ctx.quadraticCurveTo(180, 285, 380, 395);
+  ctx.quadraticCurveTo(560, 315, 760, 375);
+  ctx.quadraticCurveTo(870, 310, VIRTUAL_W, 355);
+  ctx.lineTo(VIRTUAL_W, 440);
+  ctx.lineTo(0, 440);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawWater(t) {
+  const waterGrad = ctx.createLinearGradient(0, 420, 0, VIRTUAL_H);
+  waterGrad.addColorStop(0, "#0284c7");
+  waterGrad.addColorStop(0.5, "#0ea5e9");
+  waterGrad.addColorStop(1, "#0369a1");
+  ctx.fillStyle = waterGrad;
+  ctx.fillRect(0, 420, VIRTUAL_W, VIRTUAL_H - 420);
+
+  // Shimmering water ripples
+  ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+
+  for (let row = 0; row < 6; row++) {
+    const y = 442 + row * 25;
+    const waveLen = 36 + (row % 2) * 18;
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 185 + row * 47 + t * (16 + row * 3)) % (VIRTUAL_W + 100)) - 50;
+      const offset = Math.sin(t * 2.2 + i + row) * 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y + offset);
+      ctx.quadraticCurveTo(x + waveLen / 2, y - 4 + offset, x + waveLen, y + offset);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawTree(x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Trunk
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(-8, -32, 16, 40);
+
+  // Foliage
+  ctx.fillStyle = "#15803d";
+  ctx.beginPath();
+  ctx.arc(0, -56, 30, 0, Math.PI * 2);
+  ctx.arc(-20, -40, 22, 0, Math.PI * 2);
+  ctx.arc(20, -40, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#22c55e";
+  ctx.beginPath();
+  ctx.arc(-6, -64, 18, 0, Math.PI * 2);
+  ctx.arc(14, -48, 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawFlower(x, y, color, t) {
+  const sway = Math.sin(t * 2.5 + x * 0.05) * 2;
+  ctx.strokeStyle = "#15803d";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 12);
+  ctx.lineTo(x + sway, y);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * Math.PI * 2) / 5;
+    ctx.beginPath();
+    ctx.arc(x + sway + Math.cos(angle) * 5, y + Math.sin(angle) * 5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(x + sway, y, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBanks(t) {
+  // Left grassy bank
+  ctx.fillStyle = "#78350f";
+  ctx.beginPath();
+  ctx.moveTo(0, 390);
+  ctx.lineTo(228, 390);
+  ctx.quadraticCurveTo(255, 460, 210, VIRTUAL_H);
+  ctx.lineTo(0, VIRTUAL_H);
+  ctx.closePath();
+  ctx.fill();
+
+  const leftGrass = ctx.createLinearGradient(0, 345, 0, 445);
+  leftGrass.addColorStop(0, "#4ade80");
+  leftGrass.addColorStop(1, "#16a34a");
+  ctx.fillStyle = leftGrass;
+  ctx.beginPath();
+  ctx.moveTo(0, 355);
+  ctx.quadraticCurveTo(135, 340, 232, 368);
+  ctx.quadraticCurveTo(246, 392, 224, 412);
+  ctx.quadraticCurveTo(110, 435, 0, 422);
+  ctx.closePath();
+  ctx.fill();
+
+  // Right grassy bank
+  ctx.fillStyle = "#78350f";
+  ctx.beginPath();
+  ctx.moveTo(VIRTUAL_W, 390);
+  ctx.lineTo(732, 390);
+  ctx.quadraticCurveTo(705, 460, 750, VIRTUAL_H);
+  ctx.lineTo(VIRTUAL_W, VIRTUAL_H);
+  ctx.closePath();
+  ctx.fill();
+
+  const rightGrass = ctx.createLinearGradient(0, 345, 0, 445);
+  rightGrass.addColorStop(0, "#4ade80");
+  rightGrass.addColorStop(1, "#16a34a");
+  ctx.fillStyle = rightGrass;
+  ctx.beginPath();
+  ctx.moveTo(VIRTUAL_W, 355);
+  ctx.quadraticCurveTo(825, 340, 728, 368);
+  ctx.quadraticCurveTo(714, 392, 736, 412);
+  ctx.quadraticCurveTo(850, 435, VIRTUAL_W, 422);
+  ctx.closePath();
+  ctx.fill();
+
+  // Decorative trees
+  drawTree(76, 362, 1.05);
+  drawTree(150, 365, 0.78);
+  drawTree(884, 360, 1.1);
+  drawTree(810, 364, 0.75);
+
+  // Decorative rocks
+  ctx.fillStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.ellipse(210, 425, 16, 9, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(755, 428, 18, 10, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Swaying flowers
+  leftFlowers.forEach((f) => drawFlower(f.x, f.y, f.color, t));
+  rightFlowers.forEach((f) => drawFlower(f.x, f.y, f.color, t));
+}
+
+function drawNumberBridge() {
+  const startX = 216;
+  const endX = 744;
+  const span = endX - startX;
+  const plankCount = 7;
+  const plankW = span / plankCount;
+  const plankColors = [
+    "#f87171",
+    "#fb923c",
+    "#facc15",
+    "#4ade80",
+    "#38bdf8",
+    "#818cf8",
+    "#e879f9",
+  ];
+
+  const getArchY = (x) => {
+    const p = (x - startX) / span;
+    return 372 - Math.sin(p * Math.PI) * 58;
+  };
+
+  // Water reflection / shadow under bridge
+  ctx.fillStyle = "rgba(12, 74, 110, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(VIRTUAL_W / 2, 466, span * 0.48, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Support pillars
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(236, 372, 16, 86);
+  ctx.fillRect(708, 372, 16, 86);
+
+  // Handrail rope (curved)
+  ctx.strokeStyle = "#fde68a";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i <= 30; i++) {
+    const x = startX + (span * i) / 30;
+    const y = getArchY(x) - 34;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Posts along bridge
+  for (let i = 0; i <= plankCount; i++) {
+    const x = startX + i * plankW;
+    const y = getArchY(x);
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(x - 4, y - 38, 8, 44);
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(x, y - 40, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Numbered planks
+  for (let i = 0; i < plankCount; i++) {
+    const cx = startX + i * plankW + plankW / 2;
+    const cy = getArchY(cx);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Subtle wooden thickness shadow
+    ctx.fillStyle = "#451a03";
+    ctx.beginPath();
+    ctx.roundRect(-plankW / 2 + 4, 4, plankW - 8, 28, 7);
+    ctx.fill();
+
+    // Colored numbered tile
+    ctx.fillStyle = plankColors[i % plankColors.length];
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-plankW / 2 + 4, -6, plankW - 8, 32, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Number label
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 20px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(i + 1), 0, 10);
+
+    ctx.restore();
+  }
+}
+
+let lastTime = 0;
+
+function update(dt) {
+  clouds.forEach((c) => {
+    c.x += c.speed * dt;
+    if (c.x > VIRTUAL_W + 90) c.x = -90;
+  });
+
+  birds.forEach((b) => {
+    b.x += b.speed * dt;
+    if (b.x > VIRTUAL_W + 40) b.x = -40;
+  });
+}
+
+function render(t) {
+  ctx.save();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.scale(canvas.width / VIRTUAL_W, canvas.height / VIRTUAL_H);
+
+  drawSky(t);
+  clouds.forEach((c) => drawCloud(c.x, c.y, c.scale));
+  birds.forEach((b) => drawBird(b, t));
+  drawHills();
+  drawWater(t);
+  drawBanks(t);
+  drawNumberBridge();
+
+  ctx.restore();
+}
+
+function loop(timestamp) {
+  const t = timestamp / 1000;
+  const dt = lastTime ? Math.min(t - lastTime, 0.05) : 0;
+  lastTime = t;
+
+  update(dt);
+  render(t);
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
