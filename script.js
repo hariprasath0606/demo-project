@@ -368,6 +368,234 @@ function drawNumberBridge() {
   }
 }
 
+const BRIDGE_START_X = 216;
+const BRIDGE_END_X = 744;
+const BRIDGE_SPAN = BRIDGE_END_X - BRIDGE_START_X;
+
+function getBridgeArchY(x) {
+  const clamped = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, x));
+  const p = (clamped - BRIDGE_START_X) / BRIDGE_SPAN;
+  return 372 - Math.sin(p * Math.PI) * 58;
+}
+
+const player = {
+  x: 192,
+  y: 368,
+  speed: 145,
+  facing: 1, // 1 = right, -1 = left
+  isWalking: false,
+  walkTime: 0,
+};
+
+const keys = { left: false, right: false };
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+});
+
+function updatePlayer(dt) {
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir !== 0) {
+    player.isWalking = true;
+    player.facing = dir;
+    player.x += dir * player.speed * dt;
+    player.x = Math.max(150, Math.min(810, player.x));
+    player.walkTime += dt * 10;
+  } else {
+    player.isWalking = false;
+    player.walkTime = 0;
+  }
+
+  // Ground positioning on banks vs. bridge arch
+  if (player.x < BRIDGE_START_X) {
+    player.y = 368;
+  } else if (player.x > BRIDGE_END_X) {
+    player.y = 368;
+  } else {
+    player.y = getBridgeArchY(player.x) - 4;
+  }
+}
+
+function drawPlayer(t) {
+  const { x, y, facing, isWalking, walkTime } = player;
+
+  const stride = isWalking ? Math.sin(walkTime) : 0;
+  const bob = isWalking ? Math.abs(Math.sin(walkTime)) * 4 : Math.sin(t * 2.6) * 1.5;
+  const legSwing = stride * 12;
+  const armSwing = stride * 14;
+  const isBlinking = Math.sin(t * 1.7) > 0.96;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Soft ground shadow
+  ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 16 - bob * 0.4, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(0, -bob);
+  ctx.scale(facing, 1);
+
+  // Back arm
+  ctx.save();
+  ctx.translate(-3, -34);
+  ctx.rotate((armSwing * Math.PI) / 180);
+  ctx.strokeStyle = "#f97316";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-4, 15);
+  ctx.stroke();
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.arc(-4, 17, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Back leg
+  ctx.save();
+  ctx.translate(-4, -18);
+  ctx.rotate((-legSwing * Math.PI) / 180);
+  ctx.strokeStyle = "#1e3a8a";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-2, 14);
+  ctx.stroke();
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.ellipse(1, 16, 7, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Explorer backpack
+  ctx.fillStyle = "#0ea5e9";
+  ctx.strokeStyle = "#0369a1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-18, -38, 12, 20, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Torso / shirt
+  ctx.fillStyle = "#fb923c";
+  ctx.strokeStyle = "#c2410c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-10, -40, 20, 24, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Belt
+  ctx.fillStyle = "#451a03";
+  ctx.fillRect(-10, -21, 20, 4);
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(-3, -22, 6, 6);
+
+  // Front leg
+  ctx.save();
+  ctx.translate(4, -18);
+  ctx.rotate((legSwing * Math.PI) / 180);
+  ctx.strokeStyle = "#2563eb";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(2, 14);
+  ctx.stroke();
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.ellipse(5, 16, 7, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Front arm
+  ctx.save();
+  ctx.translate(4, -34);
+  ctx.rotate((-armSwing * Math.PI) / 180);
+  ctx.strokeStyle = "#fb923c";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(4, 15);
+  ctx.stroke();
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.arc(4, 17, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Head
+  ctx.fillStyle = "#fed7aa";
+  ctx.strokeStyle = "#ea580c";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, -54, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cheek blush
+  ctx.fillStyle = "rgba(251, 113, 133, 0.45)";
+  ctx.beginPath();
+  ctx.ellipse(8, -51, 3.5, 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eye
+  if (isBlinking) {
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(3, -55);
+    ctx.lineTo(9, -55);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(6, -55, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(7, -56, 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Smile
+  ctx.strokeStyle = "#9a3412";
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(4, -49, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  // Cap
+  ctx.fillStyle = "#2563eb";
+  ctx.beginPath();
+  ctx.arc(0, -58, 15.5, Math.PI, 0);
+  ctx.fill();
+  // Cap brim
+  ctx.fillStyle = "#1d4ed8";
+  ctx.beginPath();
+  ctx.roundRect(2, -61, 18, 5, 2.5);
+  ctx.fill();
+  // Cap highlight
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath();
+  ctx.arc(0, -73, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 let lastTime = 0;
 
 function update(dt) {
@@ -380,6 +608,8 @@ function update(dt) {
     b.x += b.speed * dt;
     if (b.x > VIRTUAL_W + 40) b.x = -40;
   });
+
+  updatePlayer(dt);
 }
 
 function render(t) {
@@ -394,6 +624,7 @@ function render(t) {
   drawWater(t);
   drawBanks(t);
   drawNumberBridge();
+  drawPlayer(t);
 
   ctx.restore();
 }
