@@ -497,20 +497,34 @@ function drawNumberBridge() {
   }
 }
 
+const PLAYER_HALF_WIDTH = 16;
+const MIN_X = BRIDGE_START_X + PLAYER_HALF_WIDTH;
+const MAX_X = BRIDGE_END_X - PLAYER_HALF_WIDTH;
+
 const player = {
-  x: 192,
-  y: 368,
-  speed: 145,
+  x: MIN_X,
+  y: getBridgeArchY(MIN_X) - 6,
+  vx: 0,
+  maxSpeed: 190,
+  accel: 1200,
+  friction: 1100,
   facing: 1, // 1 = right, -1 = left
   isWalking: false,
   walkTime: 0,
+  hitEdge: 0, // visual bump pulse when colliding with bridge edge
 };
 
 const keys = { left: false, right: false };
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
-  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+    keys.left = true;
+    e.preventDefault();
+  }
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+    keys.right = true;
+    e.preventDefault();
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -520,25 +534,66 @@ window.addEventListener("keyup", (e) => {
 
 function updatePlayer(dt) {
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
   if (dir !== 0) {
-    player.isWalking = true;
+    player.vx += dir * player.accel * dt;
+    player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
     player.facing = dir;
-    player.x += dir * player.speed * dt;
-    player.x = Math.max(150, Math.min(810, player.x));
-    player.walkTime += dt * 10;
   } else {
-    player.isWalking = false;
+    if (Math.abs(player.vx) <= player.friction * dt) {
+      player.vx = 0;
+    } else {
+      player.vx -= Math.sign(player.vx) * player.friction * dt;
+    }
+  }
+
+  player.x += player.vx * dt;
+
+  // Bridge boundary collision detection (prevents moving outside the bridge)
+  if (player.x < MIN_X) {
+    player.x = MIN_X;
+    if (player.vx < -25) player.hitEdge = 1;
+    player.vx = 0;
+  } else if (player.x > MAX_X) {
+    player.x = MAX_X;
+    if (player.vx > 25) player.hitEdge = 1;
+    player.vx = 0;
+  }
+
+  if (player.hitEdge > 0) {
+    player.hitEdge = Math.max(0, player.hitEdge - dt * 3.5);
+  }
+
+  const speedAbs = Math.abs(player.vx);
+  player.isWalking = speedAbs > 8;
+  if (player.isWalking) {
+    player.walkTime += dt * (4 + (speedAbs / player.maxSpeed) * 9);
+  } else {
     player.walkTime = 0;
   }
 
-  // Ground positioning on banks vs. bridge arch
-  if (player.x < BRIDGE_START_X) {
-    player.y = 368;
-  } else if (player.x > BRIDGE_END_X) {
-    player.y = 368;
-  } else {
-    player.y = getBridgeArchY(player.x) - 4;
-  }
+  // Ground positioning synced to the arched bridge tile surface + press offset
+  const tileIdx = Math.min(
+    PLANK_COUNT - 1,
+    Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
+  );
+  const pressOffset = tiles[tileIdx] ? tiles[tileIdx].press * 6 : 0;
+  player.y = getBridgeArchY(player.x) - 6 + pressOffset;
+}
+
+function drawControlsHint() {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
+  ctx.beginPath();
+  ctx.roundRect(VIRTUAL_W / 2 - 122, VIRTUAL_H - 46, 244, 30, 15);
+  ctx.fill();
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Move: ← / →  or  A / D  (Stay on bridge)", VIRTUAL_W / 2, VIRTUAL_H - 31);
+  ctx.restore();
 }
 
 function drawPlayer(t) {
@@ -746,6 +801,7 @@ function render(t) {
   drawNumberBridge();
   drawParticles();
   drawPlayer(t);
+  drawControlsHint();
 
   ctx.restore();
 }
