@@ -20,7 +20,7 @@
     <div id="gameHud" class="game-hud" aria-label="Game status">
       <div class="hud-item">
         <span class="hud-label">Level</span>
-        <span id="hudLevel" class="hud-value">1</span>
+        <span id="hudLevel" class="hud-value">1 (Medium)</span>
       </div>
       <div class="hud-item hud-target">
         <span class="hud-label">Target</span>
@@ -36,11 +36,11 @@
       </div>
       <div class="hud-item hud-time">
         <span class="hud-label">Time</span>
-        <span id="hudTime" class="hud-value">1:30</span>
+        <span id="hudTime" class="hud-value">1:00</span>
       </div>
     </div>
     <div class="canvas-container">
-      <canvas id="gameCanvas" width="800" height="500"></canvas>
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
 
       <div id="menuOverlay" class="overlay">
         <div class="overlay-card">
@@ -81,6 +81,32 @@
           <p class="subtitle">Take a break — your progress is saved.</p>
           <div class="btn-row">
             <button id="resumeBtn" class="btn btn-primary" type="button">Resume</button>
+            <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart Level</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="levelCompleteOverlay" class="overlay hidden">
+        <div class="overlay-card complete-card">
+          <h2 id="completeTitle" class="complete-title">Level 1 Complete!</h2>
+          <p id="completeSubtitle" class="subtitle">Awesome math skills! Ready for the next challenge?</p>
+          <div class="complete-stats">
+            <div class="stat-pill">
+              <span class="stat-label">Level Bonus</span>
+              <span id="completeBonus" class="stat-value">+100</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-label">Total Score</span>
+              <span id="completeScore" class="stat-value">0</span>
+            </div>
+            <div class="stat-pill">
+              <span class="stat-label">Time Left</span>
+              <span id="completeTime" class="stat-value">0:00</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="replayLevelBtn" class="btn btn-secondary" type="button">Replay Level</button>
+            <button id="nextLevelBtn" class="btn btn-primary" type="button">Next Level →</button>
           </div>
         </div>
       </div>

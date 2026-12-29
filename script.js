@@ -43,6 +43,7 @@ const rightFlowers = [
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.max(1, Math.round(rect.width * dpr));
   canvas.height = Math.max(1, Math.round(rect.height * dpr));
@@ -51,6 +52,7 @@ function resizeCanvas() {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
+// ─── Background & Environment ─────────────────────────────────────────────────
 function drawSky(t) {
   const skyGrad = ctx.createLinearGradient(0, 0, 0, 420);
   skyGrad.addColorStop(0, "#0ea5e9");
@@ -59,7 +61,6 @@ function drawSky(t) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, VIRTUAL_W, 430);
 
-  // Glowing sun
   const sunX = 165;
   const sunY = 98;
   const pulse = 1 + Math.sin(t * 1.4) * 0.06;
@@ -125,7 +126,6 @@ function drawBird(bird, t) {
 }
 
 function drawHills() {
-  // Distant mountains
   ctx.fillStyle = "#60a5fa";
   ctx.beginPath();
   ctx.moveTo(0, 390);
@@ -137,7 +137,6 @@ function drawHills() {
   ctx.closePath();
   ctx.fill();
 
-  // Midground green hills
   ctx.fillStyle = "#34d399";
   ctx.beginPath();
   ctx.moveTo(0, 400);
@@ -158,7 +157,6 @@ function drawWater(t) {
   ctx.fillStyle = waterGrad;
   ctx.fillRect(0, 420, VIRTUAL_W, VIRTUAL_H - 420);
 
-  // Shimmering water ripples
   ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
@@ -182,11 +180,9 @@ function drawTree(x, y, scale) {
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  // Trunk
   ctx.fillStyle = "#92400e";
   ctx.fillRect(-8, -32, 16, 40);
 
-  // Foliage
   ctx.fillStyle = "#15803d";
   ctx.beginPath();
   ctx.arc(0, -56, 30, 0, Math.PI * 2);
@@ -226,7 +222,6 @@ function drawFlower(x, y, color, t) {
 }
 
 function drawBanks(t) {
-  // Left grassy bank
   ctx.fillStyle = "#78350f";
   ctx.beginPath();
   ctx.moveTo(0, 390);
@@ -248,7 +243,6 @@ function drawBanks(t) {
   ctx.closePath();
   ctx.fill();
 
-  // Right grassy bank
   ctx.fillStyle = "#78350f";
   ctx.beginPath();
   ctx.moveTo(VIRTUAL_W, 390);
@@ -270,24 +264,22 @@ function drawBanks(t) {
   ctx.closePath();
   ctx.fill();
 
-  // Decorative trees
   drawTree(76, 362, 1.05);
   drawTree(150, 365, 0.78);
   drawTree(884, 360, 1.1);
   drawTree(810, 364, 0.75);
 
-  // Decorative rocks
   ctx.fillStyle = "#94a3b8";
   ctx.beginPath();
   ctx.ellipse(210, 425, 16, 9, -0.1, 0, Math.PI * 2);
   ctx.ellipse(755, 428, 18, 10, 0.1, 0, Math.PI * 2);
   ctx.fill();
 
-  // Swaying flowers
   leftFlowers.forEach((f) => drawFlower(f.x, f.y, f.color, t));
   rightFlowers.forEach((f) => drawFlower(f.x, f.y, f.color, t));
 }
 
+// ─── Tiles & Levels ───────────────────────────────────────────────────────────
 const PLANK_COUNT = 7;
 const PLANK_W = BRIDGE_SPAN / PLANK_COUNT;
 const TILE_COLORS = [
@@ -306,29 +298,35 @@ const tiles = Array.from({ length: PLANK_COUNT }, (_, i) => ({
   cy: getBridgeArchY(BRIDGE_START_X + i * PLANK_W + PLANK_W / 2),
   palette: TILE_COLORS[i % TILE_COLORS.length],
   active: false,
+  selected: false,
   visited: false,
-  press: 0, // 0..1 downward press animation
-  glow: 0,  // 0..1 glow intensity
+  blocked: false,
+  disappears: false,
+  visible: true,
+  alpha: 1,
+  phase: i * 1.9,
+  press: 0,
+  glow: 0,
 }));
-
-let activeTileIndex = -1;
-const particles = [];
 
 const LEVELS = [
   {
     level: 1,
     title: "Level 1",
     difficulty: "Medium",
+    timeLimit: 60,
     targets: [9],
     requiredSteps: [2],
     blockedTiles: [3, 6],
+    disappearingTiles: [],
     movingObstacles: [],
-    hint: "LEVEL 1 (MEDIUM) • PICK 2 TILES TO MATCH 9",
+    hint: "Pick 2 tiles that add up to 9 (crates block 3 & 6)",
   },
   {
     level: 2,
     title: "Level 2",
     difficulty: "Hard",
+    timeLimit: 75,
     targets: [8, 12],
     requiredSteps: [2, 2],
     blockedTiles: [],
@@ -337,111 +335,108 @@ const LEVELS = [
       { x: 360, minX: 250, maxX: 480, speed: 95, dir: 1, radius: 14 },
       { x: 600, minX: 495, maxX: 705, speed: 115, dir: -1, radius: 14 },
     ],
-    hint: "LEVEL 2 (HARD) • SOLVE BOTH TARGETS • PRESS 1/2/3 TO SWITCH",
+    hint: "Solve both 2-tile targets & dodge rolling barriers",
   },
   {
     level: 3,
     title: "Level 3",
     difficulty: "Expert",
+    timeLimit: 90,
     targets: [9, 12, 15],
     requiredSteps: [2, 3, 3],
     blockedTiles: [],
-    disappearingTiles: [2, 5], // tiles that periodically fade and disappear
+    disappearingTiles: [2, 5],
     movingObstacles: [
       { x: 290, minX: 235, maxX: 410, speed: 135, dir: 1, radius: 15 },
       { x: 480, minX: 390, maxX: 590, speed: 145, dir: -1, radius: 15 },
       { x: 670, minX: 575, maxX: 720, speed: 125, dir: 1, radius: 15 },
     ],
-    hint: "LEVEL 3 (EXPERT) • 3 TARGETS • WATCH DISAPPEARING TILES • 1/2/3",
+    hint: "Solve all 3 targets — watch disappearing tiles 2 & 5",
   },
 ];
 
-let currentLevelIndex = 0; // Start on Level 1
+// ─── Player State ─────────────────────────────────────────────────────────────
+const PLAYER_HALF_WIDTH = 16;
+const MIN_X = BRIDGE_START_X + PLAYER_HALF_WIDTH;
+const MAX_X = BRIDGE_END_X - PLAYER_HALF_WIDTH;
+
+const player = {
+  x: MIN_X,
+  y: getBridgeArchY(MIN_X) - 6,
+  vx: 0,
+  maxSpeed: 195,
+  accel: 1250,
+  friction: 1150,
+  facing: 1,
+  isWalking: false,
+  walkTime: 0,
+  hitEdge: 0,
+};
+
+const keys = { left: false, right: false };
+
+// ─── Game State ───────────────────────────────────────────────────────────────
+let activeTileIndex = -1;
+const particles = [];
+const scorePopups = [];
+
+let currentLevelIndex = 0;
 let activeTargetIndex = 0;
 let solvedTargets = [];
-let targetNumber = 0;
+let targetNumber = 9;
 let selectedTiles = [];
 let currentSum = 0;
 let roundWon = false;
 let movingObstacles = [];
 let obstacleHitCooldown = 0;
 let score = 0;
-const scorePopups = [];
-let timeRemaining = 60;
+let levelStartScore = 0;
+let timeRemaining = LEVELS[0].timeLimit;
 let isGameOver = false;
 let gameStarted = false;
 let isPaused = false;
-const LEVEL_TIME_LIMITS = [60, 75, 90];
+let statusMessage = "";
+let statusMessageTimer = 0;
 
-const pauseBtn = document.getElementById("pauseBtn");
+// ─── DOM References ───────────────────────────────────────────────────────────
+const menuOverlay = document.getElementById("menuOverlay");
+const instructionsOverlay = document.getElementById("instructionsOverlay");
 const pauseOverlay = document.getElementById("pauseOverlay");
-const resumeBtn = document.getElementById("resumeBtn");
+const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+const startBtn = document.getElementById("startBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const backToMenuBtn = document.getElementById("backToMenuBtn");
+const startFromInstructionsBtn = document.getElementById("startFromInstructionsBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+const soundToggleBtn = document.getElementById("soundToggleBtn");
+
+const completeTitle = document.getElementById("completeTitle");
+const completeSubtitle = document.getElementById("completeSubtitle");
+const completeBonus = document.getElementById("completeBonus");
+const completeScore = document.getElementById("completeScore");
+const completeTime = document.getElementById("completeTime");
+const replayLevelBtn = document.getElementById("replayLevelBtn");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+
 const finalScoreValue = document.getElementById("finalScoreValue");
 const restartLevelBtn = document.getElementById("restartLevelBtn");
 
-function restartCurrentLevel() {
-  isGameOver = false;
-  isPaused = false;
-  if (pauseBtn) pauseBtn.textContent = "Pause";
-  if (pauseOverlay) pauseOverlay.classList.add("hidden");
-  if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
-  loadLevel(currentLevelIndex);
-}
+const hudLevel = document.getElementById("hudLevel");
+const hudTarget = document.getElementById("hudTarget");
+const hudSum = document.getElementById("hudSum");
+const hudScore = document.getElementById("hudScore");
+const hudTime = document.getElementById("hudTime");
 
-if (restartLevelBtn) restartLevelBtn.addEventListener("click", restartCurrentLevel);
-
-// Mobile touch controls
 const touchLeftBtn = document.getElementById("touchLeftBtn");
 const touchRightBtn = document.getElementById("touchRightBtn");
 const touchSelectBtn = document.getElementById("touchSelectBtn");
 const touchResetBtn = document.getElementById("touchResetBtn");
 
-function bindHoldButton(btn, keyName) {
-  if (!btn) return;
-  const press = (e) => {
-    e.preventDefault();
-    keys[keyName] = true;
-  };
-  const release = (e) => {
-    e.preventDefault();
-    keys[keyName] = false;
-  };
-  btn.addEventListener("pointerdown", press);
-  btn.addEventListener("pointerup", release);
-  btn.addEventListener("pointerleave", release);
-  btn.addEventListener("pointercancel", release);
-}
-
-bindHoldButton(touchLeftBtn, "left");
-bindHoldButton(touchRightBtn, "right");
-if (touchSelectBtn) {
-  touchSelectBtn.addEventListener("click", () => {
-    if (gameStarted && !isPaused && !isGameOver) toggleSelectTile(activeTileIndex);
-  });
-}
-if (touchResetBtn) {
-  touchResetBtn.addEventListener("click", restartCurrentLevel);
-}
-
-function togglePause() {
-  if (!gameStarted || roundWon || isGameOver) return;
-  isPaused = !isPaused;
-  if (pauseBtn) pauseBtn.textContent = isPaused ? "Resume" : "Pause";
-  if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !isPaused);
-}
-
-if (pauseBtn) pauseBtn.addEventListener("click", togglePause);
-if (resumeBtn) resumeBtn.addEventListener("click", togglePause);
-
-const menuOverlay = document.getElementById("menuOverlay");
-const instructionsOverlay = document.getElementById("instructionsOverlay");
-const startBtn = document.getElementById("startBtn");
-const instructionsBtn = document.getElementById("instructionsBtn");
-const backToMenuBtn = document.getElementById("backToMenuBtn");
-const startFromInstructionsBtn = document.getElementById("startFromInstructionsBtn");
-
-const soundToggleBtn = document.getElementById("soundToggleBtn");
+// ─── Audio (Web Audio API) ────────────────────────────────────────────────────
 let soundEnabled = true;
 let audioCtx = null;
 let bgmTimer = null;
@@ -488,46 +483,32 @@ function startBgmLoop() {
   const melody = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 392.0];
   let idx = 0;
   bgmTimer = setInterval(() => {
-    if (soundEnabled && gameStarted && !roundWon && !isGameOver) {
+    if (soundEnabled && gameStarted && !isPaused && !roundWon && !isGameOver) {
       playTone(melody[idx % melody.length], 0.22, "sine", 0.025);
       idx++;
     }
   }, 420);
 }
 
-if (soundToggleBtn) {
-  soundToggleBtn.addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
-    soundToggleBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
-    if (soundEnabled) {
-      ensureAudio();
-      startBgmLoop();
-    }
-  });
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function formatTime(sec) {
+  const safe = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-function startGame() {
-  gameStarted = true;
-  ensureAudio();
-  startBgmLoop();
+function showStatusMessage(text, duration = 1.4) {
+  statusMessage = text;
+  statusMessageTimer = duration;
+}
+
+function hideAllOverlays() {
   if (menuOverlay) menuOverlay.classList.add("hidden");
   if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
-  loadLevel(currentLevelIndex);
-}
-
-if (startBtn) startBtn.addEventListener("click", startGame);
-if (startFromInstructionsBtn) startFromInstructionsBtn.addEventListener("click", startGame);
-if (instructionsBtn) {
-  instructionsBtn.addEventListener("click", () => {
-    if (menuOverlay) menuOverlay.classList.add("hidden");
-    if (instructionsOverlay) instructionsOverlay.classList.remove("hidden");
-  });
-}
-if (backToMenuBtn) {
-  backToMenuBtn.addEventListener("click", () => {
-    if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
-    if (menuOverlay) menuOverlay.classList.remove("hidden");
-  });
+  if (pauseOverlay) pauseOverlay.classList.add("hidden");
+  if (levelCompleteOverlay) levelCompleteOverlay.classList.add("hidden");
+  if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
 }
 
 function addScore(points, x, y, color = "#facc15") {
@@ -543,9 +524,33 @@ function addScore(points, x, y, color = "#facc15") {
   });
 }
 
-function loadLevel(idx) {
+function spawnTileBurst(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
+    const speed = 55 + Math.random() * 85;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 60,
+      life: 0.65 + Math.random() * 0.25,
+      maxLife: 0.9,
+      size: 3.5 + Math.random() * 3.5,
+      color,
+    });
+  }
+}
+
+// ─── Level Management ─────────────────────────────────────────────────────────
+function loadLevel(idx, keepScore = true) {
   currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
   const lvl = LEVELS[currentLevelIndex];
+
+  if (!keepScore) {
+    score = 0;
+  }
+  levelStartScore = score;
+
   activeTargetIndex = 0;
   solvedTargets = lvl.targets.map(() => false);
   targetNumber = lvl.targets[0];
@@ -553,13 +558,26 @@ function loadLevel(idx) {
   currentSum = 0;
   roundWon = false;
   isGameOver = false;
-  timeRemaining = LEVEL_TIME_LIMITS[currentLevelIndex] || 60;
+  isPaused = false;
+  timeRemaining = lvl.timeLimit;
   obstacleHitCooldown = 0;
+  activeTileIndex = -1;
+  particles.length = 0;
+  scorePopups.length = 0;
+  statusMessage = "";
+  statusMessageTimer = 0;
+
+  if (pauseBtn) pauseBtn.textContent = "Pause";
+  if (gameStarted) hideAllOverlays();
+
   movingObstacles = lvl.movingObstacles.map((o) => ({ ...o }));
 
   tiles.forEach((t, i) => {
     t.selected = false;
     t.visited = false;
+    t.active = false;
+    t.press = 0;
+    t.glow = 0;
     t.blocked = lvl.blockedTiles.includes(t.number);
     t.disappears = (lvl.disappearingTiles || []).includes(t.number);
     t.visible = true;
@@ -568,10 +586,298 @@ function loadLevel(idx) {
   });
 
   player.x = MIN_X;
+  player.y = getBridgeArchY(MIN_X) - 6;
   player.vx = 0;
   player.facing = 1;
+  player.isWalking = false;
+  player.walkTime = 0;
+  player.hitEdge = 0;
+  keys.left = false;
+  keys.right = false;
+
+  syncHtmlHud();
 }
 
+function restartCurrentLevel() {
+  score = levelStartScore;
+  loadLevel(currentLevelIndex, true);
+}
+
+function goToNextLevel() {
+  if (currentLevelIndex < LEVELS.length - 1) {
+    loadLevel(currentLevelIndex + 1, true);
+  } else {
+    loadLevel(0, false);
+  }
+}
+
+function openLevelCompleteOverlay(bonus) {
+  const lvl = LEVELS[currentLevelIndex];
+  const isFinalLevel = currentLevelIndex === LEVELS.length - 1;
+
+  if (completeTitle) {
+    completeTitle.textContent = isFinalLevel
+      ? "🎉 You Beat Number Bridge!"
+      : `${lvl.title} Complete!`;
+  }
+  if (completeSubtitle) {
+    completeSubtitle.textContent = isFinalLevel
+      ? "Incredible job conquering all three levels!"
+      : `Ready for ${LEVELS[currentLevelIndex + 1].title} (${LEVELS[currentLevelIndex + 1].difficulty})?`;
+  }
+  if (completeBonus) completeBonus.textContent = `+${bonus}`;
+  if (completeScore) completeScore.textContent = String(score);
+  if (completeTime) completeTime.textContent = formatTime(timeRemaining);
+  if (nextLevelBtn) {
+    nextLevelBtn.textContent = isFinalLevel ? "Play Again ↺" : "Next Level →";
+  }
+  if (levelCompleteOverlay) levelCompleteOverlay.classList.remove("hidden");
+}
+
+function startGame() {
+  gameStarted = true;
+  ensureAudio();
+  startBgmLoop();
+  resizeCanvas();
+  hideAllOverlays();
+  loadLevel(0, false);
+}
+
+function togglePause() {
+  if (!gameStarted || roundWon || isGameOver) return;
+  isPaused = !isPaused;
+  keys.left = false;
+  keys.right = false;
+  if (pauseBtn) pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+  if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !isPaused);
+}
+
+// ─── Event Wiring ─────────────────────────────────────────────────────────────
+if (startBtn) startBtn.addEventListener("click", (e) => { e.currentTarget.blur(); startGame(); });
+if (startFromInstructionsBtn) startFromInstructionsBtn.addEventListener("click", (e) => { e.currentTarget.blur(); startGame(); });
+if (instructionsBtn) {
+  instructionsBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (menuOverlay) menuOverlay.classList.add("hidden");
+    if (instructionsOverlay) instructionsOverlay.classList.remove("hidden");
+  });
+}
+if (backToMenuBtn) {
+  backToMenuBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
+    if (menuOverlay) menuOverlay.classList.remove("hidden");
+  });
+}
+if (pauseBtn) pauseBtn.addEventListener("click", (e) => { e.currentTarget.blur(); togglePause(); });
+if (resumeBtn) resumeBtn.addEventListener("click", (e) => { e.currentTarget.blur(); togglePause(); });
+if (pauseRestartBtn) pauseRestartBtn.addEventListener("click", (e) => { e.currentTarget.blur(); restartCurrentLevel(); });
+if (restartLevelBtn) restartLevelBtn.addEventListener("click", (e) => { e.currentTarget.blur(); restartCurrentLevel(); });
+if (replayLevelBtn) replayLevelBtn.addEventListener("click", (e) => { e.currentTarget.blur(); restartCurrentLevel(); });
+if (nextLevelBtn) nextLevelBtn.addEventListener("click", (e) => { e.currentTarget.blur(); goToNextLevel(); });
+
+if (soundToggleBtn) {
+  soundToggleBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    if (soundEnabled) {
+      ensureAudio();
+      startBgmLoop();
+    }
+  });
+}
+
+function bindHoldButton(btn, keyName) {
+  if (!btn) return;
+  const press = (e) => {
+    e.preventDefault();
+    if (gameStarted && !isPaused && !roundWon && !isGameOver) {
+      keys[keyName] = true;
+    }
+  };
+  const release = (e) => {
+    e.preventDefault();
+    keys[keyName] = false;
+  };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+}
+
+bindHoldButton(touchLeftBtn, "left");
+bindHoldButton(touchRightBtn, "right");
+if (touchSelectBtn) {
+  touchSelectBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (gameStarted && !isPaused && !roundWon && !isGameOver) {
+      toggleSelectTile(activeTileIndex);
+    }
+  });
+}
+if (touchResetBtn) {
+  touchResetBtn.addEventListener("click", (e) => {
+    e.currentTarget.blur();
+    if (gameStarted) restartCurrentLevel();
+  });
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === " ") {
+    e.preventDefault();
+  }
+
+  // Handle Enter / Space on overlays
+  if (roundWon && (e.key === "Enter" || e.key === " " || e.key === "n" || e.key === "N")) {
+    goToNextLevel();
+    return;
+  }
+  if (isGameOver && (e.key === "Enter" || e.key === " " || e.key === "r" || e.key === "R")) {
+    restartCurrentLevel();
+    return;
+  }
+  if (!gameStarted) return;
+
+  if (e.key === "p" || e.key === "P") {
+    togglePause();
+    return;
+  }
+  if (e.key === "r" || e.key === "R") {
+    restartCurrentLevel();
+    return;
+  }
+  if (e.key === "1") { loadLevel(0, true); return; }
+  if (e.key === "2") { loadLevel(1, true); return; }
+  if (e.key === "3") { loadLevel(2, true); return; }
+
+  if (isPaused || roundWon || isGameOver) return;
+
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+  if (e.key === " " || e.key === "Enter") {
+    toggleSelectTile(activeTileIndex);
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+});
+
+canvas.addEventListener("click", (e) => {
+  if (!gameStarted || isPaused || roundWon || isGameOver) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left) / rect.width) * VIRTUAL_W;
+  const my = ((e.clientY - rect.top) / rect.height) * VIRTUAL_H;
+
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    const left = t.cx - PLANK_W / 2 + 4;
+    const right = t.cx + PLANK_W / 2 - 4;
+    const top = t.cy - 12;
+    const bottom = t.cy + 36;
+    if (mx >= left && mx <= right && my >= top && my <= bottom) {
+      toggleSelectTile(i);
+      break;
+    }
+  }
+});
+
+// ─── Tile Selection Logic ─────────────────────────────────────────────────────
+function toggleSelectTile(index) {
+  if (!gameStarted || isPaused || roundWon || isGameOver) return;
+  if (index < 0 || index >= tiles.length) return;
+
+  const tile = tiles[index];
+  const lvl = LEVELS[currentLevelIndex];
+  const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
+
+  if (tile.blocked) {
+    tile.press = 0.6;
+    playWrongSound();
+    spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
+    showStatusMessage(`Tile ${tile.number} is blocked!`);
+    return;
+  }
+
+  if (!tile.visible) {
+    tile.press = 0.4;
+    playWrongSound();
+    spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
+    showStatusMessage(`Wait for Tile ${tile.number} to reappear!`);
+    return;
+  }
+
+  if (tile.selected) {
+    tile.selected = false;
+    selectedTiles = selectedTiles.filter((n) => n !== tile.number);
+    currentSum = selectedTiles.reduce((a, b) => a + b, 0);
+    return;
+  }
+
+  if (selectedTiles.length >= reqSteps) {
+    tile.press = 0.8;
+    playWrongSound();
+    spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
+    showStatusMessage(`Pick only ${reqSteps} tiles for this target! Deselect one first.`);
+    return;
+  }
+
+  if (currentSum + tile.number > targetNumber) {
+    tile.press = 1;
+    playWrongSound();
+    spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
+    showStatusMessage(`Too high! ${currentSum} + ${tile.number} > ${targetNumber}`);
+    return;
+  }
+
+  tile.selected = true;
+  tile.visited = true;
+  tile.press = 1;
+  tile.glow = 1;
+  selectedTiles.push(tile.number);
+  currentSum = selectedTiles.reduce((a, b) => a + b, 0);
+
+  addScore(10, tile.cx, tile.cy - 22, "#4ade80");
+  playCorrectSound();
+  spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
+
+  // Check target solved (must use required number of tiles & match exact target)
+  if (selectedTiles.length === reqSteps && currentSum === targetNumber) {
+    solvedTargets[activeTargetIndex] = true;
+    addScore(50, VIRTUAL_W / 2, 150, "#facc15");
+    playCorrectSound();
+    spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
+
+    const nextUnsolved = solvedTargets.findIndex((done) => !done);
+    if (nextUnsolved !== -1) {
+      activeTargetIndex = nextUnsolved;
+      targetNumber = lvl.targets[activeTargetIndex];
+      selectedTiles = [];
+      currentSum = 0;
+      tiles.forEach((t) => {
+        t.selected = false;
+      });
+      showStatusMessage(`Target matched! Next target: ${targetNumber}`, 1.8);
+    } else {
+      roundWon = true;
+      keys.left = false;
+      keys.right = false;
+      const levelBonus = 100 * lvl.level;
+      addScore(levelBonus, VIRTUAL_W / 2, 118, "#38bdf8");
+      playLevelCompleteSound();
+      spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
+      spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
+      openLevelCompleteOverlay(levelBonus);
+    }
+  } else if (selectedTiles.length === reqSteps && currentSum < targetNumber) {
+    playWrongSound();
+    showStatusMessage(`Sum is ${currentSum} (need ${targetNumber}) — deselect a tile!`);
+  }
+}
+
+// ─── Simulation Updates ───────────────────────────────────────────────────────
 function updateMovingObstacles(dt) {
   if (obstacleHitCooldown > 0) {
     obstacleHitCooldown = Math.max(0, obstacleHitCooldown - dt);
@@ -591,14 +897,129 @@ function updateMovingObstacles(dt) {
     const dx = player.x - obs.x;
     const dy = (player.y - 20) - oy;
     if (Math.hypot(dx, dy) < obs.radius + 14 && obstacleHitCooldown <= 0) {
-      obstacleHitCooldown = 0.6;
+      obstacleHitCooldown = 0.7;
       const knock = dx >= 0 ? 1 : -1;
-      player.vx = knock * 200;
+      player.vx = knock * 210;
+      playWrongSound();
       spawnTileBurst(player.x, player.y - 24, "#ef4444");
+      showStatusMessage("Watch out for obstacles!", 1.0);
     }
   });
 }
 
+function updateTiles(dt, t) {
+  let newIndex = -1;
+  if (player.x >= BRIDGE_START_X && player.x <= BRIDGE_END_X) {
+    newIndex = Math.min(
+      PLANK_COUNT - 1,
+      Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
+    );
+  }
+
+  if (newIndex !== -1 && newIndex !== activeTileIndex) {
+    const tile = tiles[newIndex];
+    tile.visited = true;
+    tile.press = 1;
+    tile.glow = 1;
+    spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
+  }
+  activeTileIndex = newIndex;
+
+  tiles.forEach((tile, idx) => {
+    tile.active = idx === activeTileIndex;
+    const targetPress = tile.active ? 0.55 : 0;
+    tile.press += (targetPress - tile.press) * Math.min(1, dt * 14);
+    const targetGlow = tile.selected ? 1 : tile.active ? 0.9 : tile.visited ? 0.3 : 0;
+    tile.glow += (targetGlow - tile.glow) * Math.min(1, dt * 8);
+
+    if (tile.disappears && !tile.selected) {
+      const cycle = Math.sin(t * 0.95 + tile.phase);
+      tile.visible = cycle > -0.5;
+      tile.alpha = tile.visible ? (cycle < -0.25 ? 0.6 : 1) : 0.16;
+    } else {
+      tile.visible = true;
+      tile.alpha = 1;
+    }
+  });
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 220 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  for (let i = scorePopups.length - 1; i >= 0; i--) {
+    const sp = scorePopups[i];
+    sp.y += sp.vy * dt;
+    sp.life -= dt;
+    if (sp.life <= 0) scorePopups.splice(i, 1);
+  }
+
+  if (statusMessageTimer > 0) {
+    statusMessageTimer = Math.max(0, statusMessageTimer - dt);
+    if (statusMessageTimer === 0) statusMessage = "";
+  }
+}
+
+function updatePlayer(dt) {
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
+  if (dir !== 0) {
+    player.vx += dir * player.accel * dt;
+    player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+    player.facing = dir;
+  } else if (Math.abs(player.vx) <= player.friction * dt) {
+    player.vx = 0;
+  } else {
+    player.vx -= Math.sign(player.vx) * player.friction * dt;
+  }
+
+  player.x += player.vx * dt;
+
+  // Bridge boundary collision detection
+  if (player.x < MIN_X) {
+    player.x = MIN_X;
+    if (player.vx < -25) player.hitEdge = 1;
+    player.vx = 0;
+  } else if (player.x > MAX_X) {
+    player.x = MAX_X;
+    if (player.vx > 25) player.hitEdge = 1;
+    player.vx = 0;
+  }
+
+  const underIdx = Math.min(
+    PLANK_COUNT - 1,
+    Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
+  );
+  if (tiles[underIdx] && tiles[underIdx].blocked && Math.abs(player.vx) > 95) {
+    player.vx = Math.sign(player.vx) * 95;
+  }
+
+  if (player.hitEdge > 0) {
+    player.hitEdge = Math.max(0, player.hitEdge - dt * 3.5);
+  }
+
+  const speedAbs = Math.abs(player.vx);
+  player.isWalking = speedAbs > 8;
+  stepSoundCooldown = Math.max(0, stepSoundCooldown - dt);
+  if (player.isWalking) {
+    player.walkTime += dt * (4 + (speedAbs / player.maxSpeed) * 9);
+    if (stepSoundCooldown <= 0) {
+      playMoveSound();
+      stepSoundCooldown = 0.24;
+    }
+  } else {
+    player.walkTime = 0;
+  }
+
+  const pressOffset = tiles[underIdx] ? tiles[underIdx].press * 6 : 0;
+  player.y = getBridgeArchY(player.x) - 6 + pressOffset;
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────────
 function drawMovingObstacles(t) {
   const isExpert = currentLevelIndex === 2;
   movingObstacles.forEach((obs) => {
@@ -607,14 +1028,12 @@ function drawMovingObstacles(t) {
     ctx.save();
     ctx.translate(obs.x, oy);
 
-    // Shadow
     ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
     ctx.beginPath();
     ctx.ellipse(0, 14 - hover * 0.4, obs.radius, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (isExpert) {
-      // Level 3: Glowing spike hazard drone
       ctx.shadowColor = "#ef4444";
       ctx.shadowBlur = 12;
       ctx.fillStyle = "#991b1b";
@@ -637,7 +1056,6 @@ function drawMovingObstacles(t) {
       ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Level 2: Rotating striped roller barrier
       ctx.rotate(t * 4 * obs.dir);
       ctx.fillStyle = "#f97316";
       ctx.strokeStyle = "#ffffff";
@@ -659,136 +1077,6 @@ function drawMovingObstacles(t) {
 
     ctx.restore();
   });
-}
-
-function toggleSelectTile(index) {
-  if (index < 0 || index >= tiles.length || roundWon || isGameOver) return;
-  const tile = tiles[index];
-  const lvl = LEVELS[currentLevelIndex];
-  const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
-
-  if (tile.blocked || tile.visible === false) {
-    tile.press = 0.6;
-    playWrongSound();
-    spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
-    return;
-  }
-
-  if (tile.selected) {
-    tile.selected = false;
-    selectedTiles = selectedTiles.filter((n) => n !== tile.number);
-  } else {
-    if (selectedTiles.length >= reqSteps || currentSum + tile.number > targetNumber) {
-      tile.press = 1;
-      playWrongSound();
-      spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
-      return;
-    }
-    tile.selected = true;
-    tile.visited = true;
-    tile.press = 1;
-    tile.glow = 1;
-    selectedTiles.push(tile.number);
-    addScore(10, tile.cx, tile.cy - 22, "#4ade80");
-    playCorrectSound();
-    spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
-  }
-
-  currentSum = selectedTiles.reduce((a, b) => a + b, 0);
-
-  if (selectedTiles.length === reqSteps && currentSum === targetNumber) {
-    solvedTargets[activeTargetIndex] = true;
-    addScore(50, VIRTUAL_W / 2, 140, "#facc15");
-    playCorrectSound();
-    spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
-
-    const nextUnsolved = solvedTargets.findIndex((done) => !done);
-    if (nextUnsolved !== -1) {
-      activeTargetIndex = nextUnsolved;
-      targetNumber = lvl.targets[activeTargetIndex];
-      selectedTiles = [];
-      currentSum = 0;
-      tiles.forEach((t) => {
-        t.selected = false;
-      });
-    } else {
-      roundWon = true;
-      addScore(100 * lvl.level, VIRTUAL_W / 2, 118, "#38bdf8");
-      playLevelCompleteSound();
-      spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
-      spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
-    }
-  }
-}
-
-function spawnTileBurst(x, y, color) {
-  for (let i = 0; i < 12; i++) {
-    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
-    const speed = 55 + Math.random() * 85;
-    particles.push({
-      x,
-      y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 60,
-      life: 0.65 + Math.random() * 0.25,
-      maxLife: 0.9,
-      size: 3.5 + Math.random() * 3.5,
-      color,
-    });
-  }
-}
-
-function updateTiles(dt, t = 0) {
-  let newIndex = -1;
-  if (player.x >= BRIDGE_START_X && player.x <= BRIDGE_END_X) {
-    newIndex = Math.min(
-      PLANK_COUNT - 1,
-      Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
-    );
-  }
-
-  if (newIndex !== -1 && newIndex !== activeTileIndex) {
-    const tile = tiles[newIndex];
-    tile.visited = true;
-    tile.press = 1;
-    tile.glow = 1;
-    spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
-  }
-  activeTileIndex = newIndex;
-
-  tiles.forEach((tile, idx) => {
-    tile.active = idx === activeTileIndex;
-    const targetPress = tile.active ? 0.55 : 0;
-    tile.press += (targetPress - tile.press) * Math.min(1, dt * 14);
-    const targetGlow = tile.active ? 1 : tile.visited ? 0.3 : 0;
-    tile.glow += (targetGlow - tile.glow) * Math.min(1, dt * 8);
-
-    // Disappearing tiles cycle smoothly on Expert Level 3
-    if (tile.disappears && !tile.selected) {
-      const cycle = Math.sin(t * 1.1 + tile.phase);
-      tile.visible = cycle > -0.35;
-      tile.alpha = tile.visible ? 1 : 0.18;
-    } else {
-      tile.visible = true;
-      tile.alpha = 1;
-    }
-  });
-
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.vy += 220 * dt;
-    p.life -= dt;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
-
-  for (let i = scorePopups.length - 1; i >= 0; i--) {
-    const sp = scorePopups[i];
-    sp.y += sp.vy * dt;
-    sp.life -= dt;
-    if (sp.life <= 0) scorePopups.splice(i, 1);
-  }
 }
 
 function drawParticles() {
@@ -819,21 +1107,17 @@ function drawParticles() {
 
 function drawNumberBridge() {
   const startX = BRIDGE_START_X;
-  const endX = BRIDGE_END_X;
   const span = BRIDGE_SPAN;
 
-  // Water reflection / shadow under bridge
   ctx.fillStyle = "rgba(12, 74, 110, 0.28)";
   ctx.beginPath();
   ctx.ellipse(VIRTUAL_W / 2, 466, span * 0.48, 20, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Support pillars
   ctx.fillStyle = "#78350f";
   ctx.fillRect(236, 372, 16, 86);
   ctx.fillRect(708, 372, 16, 86);
 
-  // Handrail rope (curved)
   ctx.strokeStyle = "#fde68a";
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -845,7 +1129,6 @@ function drawNumberBridge() {
   }
   ctx.stroke();
 
-  // Posts along bridge
   for (let i = 0; i <= PLANK_COUNT; i++) {
     const x = startX + i * PLANK_W;
     const y = getBridgeArchY(x);
@@ -857,29 +1140,36 @@ function drawNumberBridge() {
     ctx.fill();
   }
 
-  // Interactive numbered tiles
   tiles.forEach((tile) => {
     const pressOffset = tile.press * 6;
     ctx.save();
-    ctx.globalAlpha = tile.alpha !== undefined ? tile.alpha : 1;
     ctx.translate(tile.cx, tile.cy + pressOffset);
 
-    // Glow halo when stepped on or visited
+    if (tile.disappears && !tile.visible) {
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-PLANK_W / 2 + 4, -7, PLANK_W - 8, 33, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.globalAlpha = tile.alpha;
+
     if (tile.glow > 0.05) {
-      ctx.shadowColor = tile.palette.glow;
+      ctx.shadowColor = tile.selected ? "#facc15" : tile.palette.glow;
       ctx.shadowBlur = 18 * tile.glow;
     }
 
-    // 3D dark base
-    ctx.fillStyle = tile.palette.dark;
+    ctx.fillStyle = tile.blocked ? "#334155" : tile.palette.dark;
     ctx.beginPath();
     ctx.roundRect(-PLANK_W / 2 + 4, 4, PLANK_W - 8, 28, 8);
     ctx.fill();
 
-    // Main tile face
     ctx.fillStyle = tile.blocked ? "#475569" : tile.palette.main;
-    ctx.strokeStyle = tile.active ? "#fef08a" : tile.blocked ? "#94a3b8" : "#ffffff";
-    ctx.lineWidth = tile.active ? 4 : 3;
+    ctx.strokeStyle = tile.selected ? "#facc15" : tile.active ? "#fef08a" : tile.blocked ? "#94a3b8" : "#ffffff";
+    ctx.lineWidth = tile.selected ? 4.5 : tile.active ? 4 : 3;
     ctx.beginPath();
     ctx.roundRect(-PLANK_W / 2 + 4, -7, PLANK_W - 8, 33, 8);
     ctx.fill();
@@ -887,23 +1177,20 @@ function drawNumberBridge() {
 
     ctx.shadowBlur = 0;
 
-    // Glossy top highlight strip
     ctx.fillStyle = tile.blocked ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.35)";
     ctx.beginPath();
     ctx.roundRect(-PLANK_W / 2 + 9, -3, PLANK_W - 18, 9, 4);
     ctx.fill();
 
-    // Bold number label
     ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
     ctx.font = "900 22px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(tile.number), 0, 12);
 
-    ctx.fillStyle = tile.blocked ? "#cbd5e1" : tile.active ? "#ffffff" : "#0f172a";
+    ctx.fillStyle = tile.blocked ? "#cbd5e1" : tile.active || tile.selected ? "#ffffff" : "#0f172a";
     ctx.fillText(String(tile.number), 0, 10);
 
-    // Static obstacle crate on blocked tiles
     if (tile.blocked) {
       ctx.fillStyle = "#b45309";
       ctx.strokeStyle = "#451a03";
@@ -913,7 +1200,6 @@ function drawNumberBridge() {
       ctx.fill();
       ctx.stroke();
 
-      // Diagonal warning cross on crate
       ctx.strokeStyle = "#fef08a";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -924,7 +1210,6 @@ function drawNumberBridge() {
       ctx.stroke();
     }
 
-    // Visited / selected indicator
     if (tile.selected) {
       ctx.fillStyle = "#facc15";
       ctx.strokeStyle = "#0f172a";
@@ -943,269 +1228,73 @@ function drawNumberBridge() {
     ctx.restore();
   });
 
-  // Target Sum HUD at the top
-  drawTargetHud();
+  drawTargetBanner();
 }
 
-function drawTargetHud() {
+function drawTargetBanner() {
+  const lvl = LEVELS[currentLevelIndex];
+  const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
   ctx.save();
 
-  // Score badge (top-left)
-  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-  ctx.strokeStyle = "#facc15";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(18, 16, 150, 56, 14);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = "#facc15";
-  ctx.font = "bold 12px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("SCORE", 93, 32);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 22px system-ui, sans-serif";
-  ctx.fillText(String(score), 93, 54);
-
-  // Timer badge (top-right)
-  const lowTime = timeRemaining <= 10;
-  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-  ctx.strokeStyle = lowTime ? "#ef4444" : "#38bdf8";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W - 168, 16, 150, 56, 14);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = lowTime ? "#f87171" : "#38bdf8";
-  ctx.font = "bold 12px system-ui, sans-serif";
-  ctx.fillText("TIME LEFT", VIRTUAL_W - 93, 32);
-  ctx.fillStyle = lowTime ? "#fecaca" : "#ffffff";
-  ctx.font = "900 22px system-ui, sans-serif";
-  const mins = Math.floor(Math.max(0, timeRemaining) / 60);
-  const secs = Math.floor(Math.max(0, timeRemaining) % 60);
-  ctx.fillText(`${mins}:${String(secs).padStart(2, "0")}`, VIRTUAL_W - 93, 54);
-
-  // Main HUD panel
-  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  // Compact top expression & targets pill
+  ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
   ctx.strokeStyle = roundWon ? "#4ade80" : "#38bdf8";
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W / 2 - 225, 16, 450, 62, 16);
+  ctx.roundRect(VIRTUAL_W / 2 - 260, 16, 520, 52, 16);
   ctx.fill();
   ctx.stroke();
 
-  // Target pill
-  ctx.fillStyle = "#facc15";
-  ctx.font = "bold 13px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("TARGET", VIRTUAL_W / 2 - 145, 34);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 24px system-ui, sans-serif";
-  ctx.fillText(String(targetNumber), VIRTUAL_W / 2 - 145, 57);
 
-  // Divider 1
+  // Target chips summary
+  const targetsSummary = lvl.targets
+    .map((val, i) => (solvedTargets[i] ? `✓${val}` : i === activeTargetIndex ? `[${val}]` : `${val}`))
+    .join("  ");
+  ctx.fillStyle = "#facc15";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.fillText(`Targets: ${targetsSummary}   •   Pick ${reqSteps} tiles`, VIRTUAL_W / 2 - 105, 42);
+
+  // Divider
   ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(VIRTUAL_W / 2 - 78, 28);
-  ctx.lineTo(VIRTUAL_W / 2 - 78, 66);
+  ctx.moveTo(VIRTUAL_W / 2 + 55, 26);
+  ctx.lineTo(VIRTUAL_W / 2 + 55, 58);
   ctx.stroke();
 
-  // Current Sum
-  ctx.fillStyle = roundWon ? "#4ade80" : "#38bdf8";
-  ctx.font = "bold 13px system-ui, sans-serif";
-  ctx.fillText("CURRENT SUM", VIRTUAL_W / 2, 34);
-  ctx.fillStyle = roundWon ? "#86efac" : "#ffffff";
-  ctx.font = "900 24px system-ui, sans-serif";
-  ctx.fillText(String(currentSum), VIRTUAL_W / 2, 57);
-
-  // Divider 2
-  ctx.beginPath();
-  ctx.moveTo(VIRTUAL_W / 2 + 78, 28);
-  ctx.lineTo(VIRTUAL_W / 2 + 78, 66);
-  ctx.stroke();
-
-  // Selected tiles expression
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "bold 13px system-ui, sans-serif";
-  ctx.fillText("SELECTED", VIRTUAL_W / 2 + 152, 34);
+  // Selected tiles equation
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "bold 16px system-ui, sans-serif";
-  const expr = selectedTiles.length ? selectedTiles.join(" + ") : "—";
-  ctx.fillText(expr, VIRTUAL_W / 2 + 152, 56);
+  const expr = selectedTiles.length ? `${selectedTiles.join(" + ")} = ${currentSum}` : `Sum: 0 / ${targetNumber}`;
+  ctx.fillText(expr, VIRTUAL_W / 2 + 158, 42);
 
-  if (roundWon) {
-    ctx.fillStyle = "rgba(21, 128, 61, 0.94)";
-    ctx.strokeStyle = "#86efac";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 185, 88, 370, 40, 20);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 16px system-ui, sans-serif";
-    ctx.fillText(`${LEVELS[currentLevelIndex].title} Complete! Press R to Replay`, VIRTUAL_W / 2, 108);
-  } else {
-    const lvl = LEVELS[currentLevelIndex];
-    const progressLabel =
-      lvl.targets.length > 1
-        ? `TARGET ${activeTargetIndex + 1}/${lvl.targets.length} (${solvedTargets.filter(Boolean).length} DONE) • ${lvl.hint}`
-        : lvl.hint;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
-    ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 220, 86, 440, 26, 13);
-    ctx.fill();
-    ctx.fillStyle = "#bae6fd";
-    ctx.font = "bold 11.5px system-ui, sans-serif";
-    ctx.fillText(progressLabel, VIRTUAL_W / 2, 99);
-  }
+  // Hint or feedback message pill
+  const msg = statusMessage || lvl.hint;
+  ctx.fillStyle = statusMessage ? "rgba(153, 27, 27, 0.88)" : "rgba(15, 23, 42, 0.72)";
+  ctx.beginPath();
+  ctx.roundRect(VIRTUAL_W / 2 - 245, 76, 490, 28, 14);
+  ctx.fill();
+  ctx.fillStyle = statusMessage ? "#fecaca" : "#bae6fd";
+  ctx.font = "bold 12.5px system-ui, sans-serif";
+  ctx.fillText(msg, VIRTUAL_W / 2, 90);
 
   ctx.restore();
-}
-
-const PLAYER_HALF_WIDTH = 16;
-const MIN_X = BRIDGE_START_X + PLAYER_HALF_WIDTH;
-const MAX_X = BRIDGE_END_X - PLAYER_HALF_WIDTH;
-
-const player = {
-  x: MIN_X,
-  y: getBridgeArchY(MIN_X) - 6,
-  vx: 0,
-  maxSpeed: 190,
-  accel: 1200,
-  friction: 1100,
-  facing: 1, // 1 = right, -1 = left
-  isWalking: false,
-  walkTime: 0,
-  hitEdge: 0, // visual bump pulse when colliding with bridge edge
-};
-
-const keys = { left: false, right: false };
-
-window.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-    keys.left = true;
-    e.preventDefault();
-  }
-  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-    keys.right = true;
-    e.preventDefault();
-  }
-  if (e.key === " " || e.key === "Enter") {
-    toggleSelectTile(activeTileIndex);
-    e.preventDefault();
-  }
-  if (e.key === "r" || e.key === "R") {
-    restartCurrentLevel();
-  }
-  if (e.key === "p" || e.key === "P") togglePause();
-  if (e.key === "1") loadLevel(0);
-  if (e.key === "2") loadLevel(1);
-  if (e.key === "3") loadLevel(2);
-});
-
-canvas.addEventListener("click", (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const mx = ((e.clientX - rect.left) / rect.width) * VIRTUAL_W;
-  const my = ((e.clientY - rect.top) / rect.height) * VIRTUAL_H;
-
-  for (let i = 0; i < tiles.length; i++) {
-    const t = tiles[i];
-    const left = t.cx - PLANK_W / 2 + 4;
-    const right = t.cx + PLANK_W / 2 - 4;
-    const top = t.cy - 10;
-    const bottom = t.cy + 34;
-    if (mx >= left && mx <= right && my >= top && my <= bottom) {
-      toggleSelectTile(i);
-      break;
-    }
-  }
-});
-
-window.addEventListener("keyup", (e) => {
-  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
-  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
-});
-
-function updatePlayer(dt) {
-  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-
-  if (dir !== 0) {
-    player.vx += dir * player.accel * dt;
-    player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
-    player.facing = dir;
-  } else {
-    if (Math.abs(player.vx) <= player.friction * dt) {
-      player.vx = 0;
-    } else {
-      player.vx -= Math.sign(player.vx) * player.friction * dt;
-    }
-  }
-
-  player.x += player.vx * dt;
-
-  // Bridge boundary collision detection (prevents moving outside the bridge)
-  if (player.x < MIN_X) {
-    player.x = MIN_X;
-    if (player.vx < -25) player.hitEdge = 1;
-    player.vx = 0;
-  } else if (player.x > MAX_X) {
-    player.x = MAX_X;
-    if (player.vx > 25) player.hitEdge = 1;
-    player.vx = 0;
-  }
-
-  // Slow down player slightly when passing over static obstacle crates (Level 1)
-  const underIdx = Math.min(
-    PLANK_COUNT - 1,
-    Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
-  );
-  if (tiles[underIdx] && tiles[underIdx].blocked && Math.abs(player.vx) > 95) {
-    player.vx = Math.sign(player.vx) * 95;
-  }
-
-  if (player.hitEdge > 0) {
-    player.hitEdge = Math.max(0, player.hitEdge - dt * 3.5);
-  }
-
-  const speedAbs = Math.abs(player.vx);
-  player.isWalking = speedAbs > 8;
-  stepSoundCooldown = Math.max(0, stepSoundCooldown - dt);
-  if (player.isWalking) {
-    player.walkTime += dt * (4 + (speedAbs / player.maxSpeed) * 9);
-    if (stepSoundCooldown <= 0) {
-      playMoveSound();
-      stepSoundCooldown = 0.24;
-    }
-  } else {
-    player.walkTime = 0;
-  }
-
-  // Ground positioning synced to the arched bridge tile surface + press offset
-  const tileIdx = Math.min(
-    PLANK_COUNT - 1,
-    Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
-  );
-  const pressOffset = tiles[tileIdx] ? tiles[tileIdx].press * 6 : 0;
-  player.y = getBridgeArchY(player.x) - 6 + pressOffset;
 }
 
 function drawControlsHint() {
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
   ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W / 2 - 205, VIRTUAL_H - 46, 410, 30, 15);
+  ctx.roundRect(VIRTUAL_W / 2 - 235, VIRTUAL_H - 44, 470, 28, 14);
   ctx.fill();
 
   ctx.fillStyle = "#e2e8f0";
-  ctx.font = "600 13px system-ui, sans-serif";
+  ctx.font = "600 12.5px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Move: ← / → or A / D   •   Select: Space / Click   •   Reset: R", VIRTUAL_W / 2, VIRTUAL_H - 31);
+  ctx.fillText("Move: ← / → or A / D   •   Select: Space / Click   •   Pause: P   •   Reset: R", VIRTUAL_W / 2, VIRTUAL_H - 30);
   ctx.restore();
 }
 
@@ -1221,7 +1310,11 @@ function drawPlayer(t) {
   ctx.save();
   ctx.translate(x, y);
 
-  // Soft ground shadow
+  // Brief flicker when knocked by an obstacle
+  if (obstacleHitCooldown > 0 && Math.floor(t * 18) % 2 === 0) {
+    ctx.globalAlpha = 0.55;
+  }
+
   ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
   ctx.beginPath();
   ctx.ellipse(0, 2, 16 - bob * 0.4, 5, 0, 0, Math.PI * 2);
@@ -1230,7 +1323,6 @@ function drawPlayer(t) {
   ctx.translate(0, -bob);
   ctx.scale(facing, 1);
 
-  // Back arm
   ctx.save();
   ctx.translate(-3, -34);
   ctx.rotate((armSwing * Math.PI) / 180);
@@ -1247,7 +1339,6 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.restore();
 
-  // Back leg
   ctx.save();
   ctx.translate(-4, -18);
   ctx.rotate((-legSwing * Math.PI) / 180);
@@ -1264,7 +1355,6 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.restore();
 
-  // Explorer backpack
   ctx.fillStyle = "#0ea5e9";
   ctx.strokeStyle = "#0369a1";
   ctx.lineWidth = 2;
@@ -1273,7 +1363,6 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.stroke();
 
-  // Torso / shirt
   ctx.fillStyle = "#fb923c";
   ctx.strokeStyle = "#c2410c";
   ctx.lineWidth = 2;
@@ -1282,13 +1371,11 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.stroke();
 
-  // Belt
   ctx.fillStyle = "#451a03";
   ctx.fillRect(-10, -21, 20, 4);
   ctx.fillStyle = "#facc15";
   ctx.fillRect(-3, -22, 6, 6);
 
-  // Front leg
   ctx.save();
   ctx.translate(4, -18);
   ctx.rotate((legSwing * Math.PI) / 180);
@@ -1305,7 +1392,6 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.restore();
 
-  // Front arm
   ctx.save();
   ctx.translate(4, -34);
   ctx.rotate((-armSwing * Math.PI) / 180);
@@ -1322,7 +1408,6 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.restore();
 
-  // Head
   ctx.fillStyle = "#fed7aa";
   ctx.strokeStyle = "#ea580c";
   ctx.lineWidth = 1.5;
@@ -1331,13 +1416,11 @@ function drawPlayer(t) {
   ctx.fill();
   ctx.stroke();
 
-  // Cheek blush
   ctx.fillStyle = "rgba(251, 113, 133, 0.45)";
   ctx.beginPath();
   ctx.ellipse(8, -51, 3.5, 2, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Eye
   if (isBlinking) {
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 2;
@@ -1356,7 +1439,6 @@ function drawPlayer(t) {
     ctx.fill();
   }
 
-  // Smile
   ctx.strokeStyle = "#9a3412";
   ctx.lineWidth = 1.8;
   ctx.lineCap = "round";
@@ -1364,17 +1446,14 @@ function drawPlayer(t) {
   ctx.arc(4, -49, 4, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
 
-  // Cap
   ctx.fillStyle = "#2563eb";
   ctx.beginPath();
   ctx.arc(0, -58, 15.5, Math.PI, 0);
   ctx.fill();
-  // Cap brim
   ctx.fillStyle = "#1d4ed8";
   ctx.beginPath();
   ctx.roundRect(2, -61, 18, 5, 2.5);
   ctx.fill();
-  // Cap highlight
   ctx.fillStyle = "#facc15";
   ctx.beginPath();
   ctx.arc(0, -73, 3.5, 0, Math.PI * 2);
@@ -1383,6 +1462,18 @@ function drawPlayer(t) {
   ctx.restore();
 }
 
+function syncHtmlHud() {
+  if (!hudLevel) return;
+  const lvl = LEVELS[currentLevelIndex];
+  hudLevel.textContent = `${lvl.level} (${lvl.difficulty})`;
+  hudTarget.textContent = String(targetNumber);
+  hudSum.textContent = String(currentSum);
+  hudScore.textContent = String(score);
+  hudTime.textContent = formatTime(timeRemaining);
+  hudTime.parentElement.classList.toggle("low-time", timeRemaining <= 10);
+}
+
+// ─── Main Loop ────────────────────────────────────────────────────────────────
 let lastTime = 0;
 
 function update(dt, t) {
@@ -1401,62 +1492,17 @@ function update(dt, t) {
     if (timeRemaining <= 0) {
       timeRemaining = 0;
       isGameOver = true;
+      keys.left = false;
+      keys.right = false;
+      playWrongSound();
       if (finalScoreValue) finalScoreValue.textContent = String(score);
       if (gameOverOverlay) gameOverOverlay.classList.remove("hidden");
+      return;
     }
     updatePlayer(dt);
     updateTiles(dt, t);
     updateMovingObstacles(dt);
   }
-}
-
-function drawGameOverOverlay() {
-  if (!isGameOver) return;
-  ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-  ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
-
-  ctx.fillStyle = "#1e293b";
-  ctx.strokeStyle = "#ef4444";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W / 2 - 200, VIRTUAL_H / 2 - 90, 400, 180, 20);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#f87171";
-  ctx.font = "900 32px system-ui, sans-serif";
-  ctx.fillText("TIME'S UP!", VIRTUAL_W / 2, VIRTUAL_H / 2 - 36);
-
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "bold 18px system-ui, sans-serif";
-  ctx.fillText(`Final Score: ${score}`, VIRTUAL_W / 2, VIRTUAL_H / 2 + 12);
-
-  ctx.fillStyle = "#facc15";
-  ctx.font = "bold 15px system-ui, sans-serif";
-  ctx.fillText("Press R to Restart Level", VIRTUAL_W / 2, VIRTUAL_H / 2 + 52);
-  ctx.restore();
-}
-
-const hudLevel = document.getElementById("hudLevel");
-const hudTarget = document.getElementById("hudTarget");
-const hudSum = document.getElementById("hudSum");
-const hudScore = document.getElementById("hudScore");
-const hudTime = document.getElementById("hudTime");
-
-function syncHtmlHud() {
-  if (!hudLevel) return;
-  const lvl = LEVELS[currentLevelIndex];
-  hudLevel.textContent = `${lvl.level} (${lvl.difficulty})`;
-  hudTarget.textContent = String(targetNumber);
-  hudSum.textContent = String(currentSum);
-  hudScore.textContent = String(score);
-  const mins = Math.floor(Math.max(0, timeRemaining) / 60);
-  const secs = Math.floor(Math.max(0, timeRemaining) % 60);
-  hudTime.textContent = `${mins}:${String(secs).padStart(2, "0")}`;
-  hudTime.parentElement.classList.toggle("low-time", timeRemaining <= 10);
 }
 
 function render(t) {
@@ -1475,7 +1521,6 @@ function render(t) {
   drawParticles();
   drawPlayer(t);
   drawControlsHint();
-  drawGameOverOverlay();
 
   ctx.restore();
 }
@@ -1491,5 +1536,5 @@ function loop(timestamp) {
   requestAnimationFrame(loop);
 }
 
-loadLevel(0);
+loadLevel(0, false);
 requestAnimationFrame(loop);
