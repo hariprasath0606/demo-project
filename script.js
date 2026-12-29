@@ -391,6 +391,39 @@ function restartCurrentLevel() {
 
 if (restartLevelBtn) restartLevelBtn.addEventListener("click", restartCurrentLevel);
 
+// Mobile touch controls
+const touchLeftBtn = document.getElementById("touchLeftBtn");
+const touchRightBtn = document.getElementById("touchRightBtn");
+const touchSelectBtn = document.getElementById("touchSelectBtn");
+const touchResetBtn = document.getElementById("touchResetBtn");
+
+function bindHoldButton(btn, keyName) {
+  if (!btn) return;
+  const press = (e) => {
+    e.preventDefault();
+    keys[keyName] = true;
+  };
+  const release = (e) => {
+    e.preventDefault();
+    keys[keyName] = false;
+  };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+}
+
+bindHoldButton(touchLeftBtn, "left");
+bindHoldButton(touchRightBtn, "right");
+if (touchSelectBtn) {
+  touchSelectBtn.addEventListener("click", () => {
+    if (gameStarted && !isPaused && !isGameOver) toggleSelectTile(activeTileIndex);
+  });
+}
+if (touchResetBtn) {
+  touchResetBtn.addEventListener("click", restartCurrentLevel);
+}
+
 function togglePause() {
   if (!gameStarted || roundWon || isGameOver) return;
   isPaused = !isPaused;
