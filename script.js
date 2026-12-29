@@ -364,6 +364,11 @@ const player = {
   x: MIN_X,
   y: getBridgeArchY(MIN_X) - 6,
   vx: 0,
+  vy: 0,
+  jumpOffset: 0,   // height above the bridge surface (>= 0)
+  onGround: true,
+  jumpSpeed: 490,
+  gravity: 1350,
   maxSpeed: 195,
   accel: 1250,
   friction: 1150,
@@ -432,6 +437,7 @@ const hudScore = document.getElementById("hudScore");
 const hudTime = document.getElementById("hudTime");
 
 const touchLeftBtn = document.getElementById("touchLeftBtn");
+const touchJumpBtn = document.getElementById("touchJumpBtn");
 const touchRightBtn = document.getElementById("touchRightBtn");
 const touchSelectBtn = document.getElementById("touchSelectBtn");
 const touchResetBtn = document.getElementById("touchResetBtn");
@@ -467,6 +473,10 @@ function playTone(freq, duration = 0.12, type = "sine", volume = 0.08) {
 }
 
 const playMoveSound = () => playTone(210, 0.05, "triangle", 0.03);
+const playJumpSound = () => {
+  playTone(320, 0.08, "sine", 0.08);
+  setTimeout(() => playTone(520, 0.1, "sine", 0.06), 45);
+};
 const playCorrectSound = () => {
   playTone(523.25, 0.1, "sine", 0.09);
   setTimeout(() => playTone(659.25, 0.14, "sine", 0.09), 70);
@@ -570,7 +580,7 @@ function loadLevel(idx, keepScore = true) {
   if (pauseBtn) pauseBtn.textContent = "Pause";
   if (gameStarted) hideAllOverlays();
 
-  movingObstacles = lvl.movingObstacles.map((o) => ({ ...o }));
+  movingObstacles = lvl.movingObstacles.map((o) => ({ ...o, dodgeCooldown: 0 }));
 
   tiles.forEach((t, i) => {
     t.selected = false;
@@ -588,6 +598,9 @@ function loadLevel(idx, keepScore = true) {
   player.x = MIN_X;
   player.y = getBridgeArchY(MIN_X) - 6;
   player.vx = 0;
+  player.vy = 0;
+  player.jumpOffset = 0;
+  player.onGround = true;
   player.facing = 1;
   player.isWalking = false;
   player.walkTime = 0;
@@ -708,6 +721,12 @@ function bindHoldButton(btn, keyName) {
 
 bindHoldButton(touchLeftBtn, "left");
 bindHoldButton(touchRightBtn, "right");
+if (touchJumpBtn) {
+  touchJumpBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    tryJump();
+  });
+}
 if (touchSelectBtn) {
   touchSelectBtn.addEventListener("click", (e) => {
     e.currentTarget.blur();
@@ -723,8 +742,18 @@ if (touchResetBtn) {
   });
 }
 
+function tryJump() {
+  if (!gameStarted || isPaused || roundWon || isGameOver) return;
+  if (player.onGround) {
+    player.vy = player.jumpSpeed;
+    player.onGround = false;
+    playJumpSound();
+    spawnTileBurst(player.x, player.y - 2, "rgba(255, 255, 255, 0.75)");
+  }
+}
+
 window.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === " ") {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === " ") {
     e.preventDefault();
   }
 
@@ -755,6 +784,7 @@ window.addEventListener("keydown", (e) => {
 
   if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+  if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") tryJump();
   if (e.key === " " || e.key === "Enter") {
     toggleSelectTile(activeTileIndex);
   }
@@ -884,6 +914,10 @@ function updateMovingObstacles(dt) {
   }
 
   movingObstacles.forEach((obs) => {
+    if (obs.dodgeCooldown > 0) {
+      obs.dodgeCooldown = Math.max(0, obs.dodgeCooldown - dt);
+    }
+
     obs.x += obs.speed * obs.dir * dt;
     if (obs.x <= obs.minX) {
       obs.x = obs.minX;
@@ -893,16 +927,27 @@ function updateMovingObstacles(dt) {
       obs.dir = -1;
     }
 
-    const oy = getBridgeArchY(obs.x) - 16;
-    const dx = player.x - obs.x;
-    const dy = (player.y - 20) - oy;
-    if (Math.hypot(dx, dy) < obs.radius + 14 && obstacleHitCooldown <= 0) {
-      obstacleHitCooldown = 0.7;
-      const knock = dx >= 0 ? 1 : -1;
-      player.vx = knock * 210;
-      playWrongSound();
-      spawnTileBurst(player.x, player.y - 24, "#ef4444");
-      showStatusMessage("Watch out for obstacles!", 1.0);
+    const dx = Math.abs(player.x - obs.x);
+    const horizontalOverlap = dx < obs.radius + 13;
+
+    // Obstacle sits roughly from bridge surface up to ~30px high
+    const obstacleTop = obs.radius * 2 - 4;
+    if (horizontalOverlap) {
+      if (player.jumpOffset >= obstacleTop) {
+        // Player cleanly jumped over and dodged the obstacle!
+        if (obs.dodgeCooldown <= 0) {
+          obs.dodgeCooldown = 0.8;
+          addScore(5, player.x, player.y - player.jumpOffset - 68, "#38bdf8");
+          showStatusMessage("Dodged! +5", 0.75);
+        }
+      } else if (obstacleHitCooldown <= 0) {
+        obstacleHitCooldown = 0.7;
+        const knock = player.x >= obs.x ? 1 : -1;
+        player.vx = knock * 210;
+        playWrongSound();
+        spawnTileBurst(player.x, player.y - player.jumpOffset - 24, "#ef4444");
+        showStatusMessage("Jump (↑ / W) to dodge obstacles!", 1.1);
+      }
     }
   });
 }
@@ -994,8 +1039,20 @@ function updatePlayer(dt) {
     PLANK_COUNT - 1,
     Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
   );
-  if (tiles[underIdx] && tiles[underIdx].blocked && Math.abs(player.vx) > 95) {
+  // Only slow down on static crates when running on the bridge (jumping clears them!)
+  if (tiles[underIdx] && tiles[underIdx].blocked && player.jumpOffset < 10 && Math.abs(player.vx) > 95) {
     player.vx = Math.sign(player.vx) * 95;
+  }
+
+  // Vertical jump physics
+  if (!player.onGround || player.vy > 0) {
+    player.jumpOffset += player.vy * dt;
+    player.vy -= player.gravity * dt;
+    if (player.jumpOffset <= 0) {
+      player.jumpOffset = 0;
+      player.vy = 0;
+      player.onGround = true;
+    }
   }
 
   if (player.hitEdge > 0) {
@@ -1003,7 +1060,7 @@ function updatePlayer(dt) {
   }
 
   const speedAbs = Math.abs(player.vx);
-  player.isWalking = speedAbs > 8;
+  player.isWalking = player.onGround && speedAbs > 8;
   stepSoundCooldown = Math.max(0, stepSoundCooldown - dt);
   if (player.isWalking) {
     player.walkTime += dt * (4 + (speedAbs / player.maxSpeed) * 9);
@@ -1272,11 +1329,14 @@ function drawTargetBanner() {
 
   // Hint or feedback message pill
   const msg = statusMessage || lvl.hint;
-  ctx.fillStyle = statusMessage ? "rgba(153, 27, 27, 0.88)" : "rgba(15, 23, 42, 0.72)";
+  const isGoodMsg = statusMessage.startsWith("Dodged!") || statusMessage.startsWith("Target matched");
+  ctx.fillStyle = statusMessage
+    ? (isGoodMsg ? "rgba(21, 128, 61, 0.88)" : "rgba(153, 27, 27, 0.88)")
+    : "rgba(15, 23, 42, 0.72)";
   ctx.beginPath();
   ctx.roundRect(VIRTUAL_W / 2 - 245, 76, 490, 28, 14);
   ctx.fill();
-  ctx.fillStyle = statusMessage ? "#fecaca" : "#bae6fd";
+  ctx.fillStyle = statusMessage ? (isGoodMsg ? "#bbf7d0" : "#fecaca") : "#bae6fd";
   ctx.font = "bold 12.5px system-ui, sans-serif";
   ctx.fillText(msg, VIRTUAL_W / 2, 90);
 
@@ -1287,24 +1347,26 @@ function drawControlsHint() {
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
   ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W / 2 - 235, VIRTUAL_H - 44, 470, 28, 14);
+  ctx.roundRect(VIRTUAL_W / 2 - 275, VIRTUAL_H - 44, 550, 28, 14);
   ctx.fill();
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "600 12.5px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Move: ← / → or A / D   •   Select: Space / Click   •   Pause: P   •   Reset: R", VIRTUAL_W / 2, VIRTUAL_H - 30);
+  ctx.fillText("Move: ←/→ or A/D  •  Jump: ↑/W  •  Select: Space/Click  •  Pause: P  •  Reset: R", VIRTUAL_W / 2, VIRTUAL_H - 30);
   ctx.restore();
 }
 
 function drawPlayer(t) {
-  const { x, y, facing, isWalking, walkTime } = player;
+  const { x, y, facing, isWalking, walkTime, jumpOffset, onGround } = player;
 
   const stride = isWalking ? Math.sin(walkTime) : 0;
-  const bob = isWalking ? Math.abs(Math.sin(walkTime)) * 4 : Math.sin(t * 2.6) * 1.5;
-  const legSwing = stride * 12;
-  const armSwing = stride * 14;
+  const bob = onGround
+    ? (isWalking ? Math.abs(Math.sin(walkTime)) * 4 : Math.sin(t * 2.6) * 1.5)
+    : 0;
+  const legSwing = onGround ? stride * 12 : 16;
+  const armSwing = onGround ? stride * 14 : -26;
   const isBlinking = Math.sin(t * 1.7) > 0.96;
 
   ctx.save();
@@ -1315,12 +1377,14 @@ function drawPlayer(t) {
     ctx.globalAlpha = 0.55;
   }
 
-  ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+  // Ground shadow stays on the bridge and shrinks as the player jumps higher
+  const shadowScale = Math.max(0.4, 1 - jumpOffset / 120);
+  ctx.fillStyle = `rgba(15, 23, 42, ${0.25 * shadowScale})`;
   ctx.beginPath();
-  ctx.ellipse(0, 2, 16 - bob * 0.4, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 2, 16 * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.translate(0, -bob);
+  ctx.translate(0, -bob - jumpOffset);
   ctx.scale(facing, 1);
 
   ctx.save();

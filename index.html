@@ -57,13 +57,12 @@
         <div class="overlay-card instructions-card">
           <h2>How to Play</h2>
           <ul class="instructions-list">
-            <li><strong>Move:</strong> Use <code>←</code> / <code>→</code> or <code>A</code> / <code>D</code> to walk
-              across the bridge.</li>
+            <li><strong>Move &amp; Jump:</strong> Use <code>←</code> / <code>→</code> or <code>A</code> / <code>D</code> to walk, and <code>↑</code> / <code>W</code> to jump over obstacles.</li>
             <li><strong>Select Tiles:</strong> Press <code>Space</code> / <code>Enter</code> on a tile or click it
               directly.</li>
             <li><strong>Target Sum:</strong> Combine the required number of tiles to match the exact target sum without
               going over.</li>
-            <li><strong>Obstacles:</strong> Avoid moving hazards and skip blocked crates on Level 1. Watch for
+            <li><strong>Obstacles:</strong> Jump over moving hazards and skip blocked crates on Level 1. Watch for
               disappearing tiles on Level 3!</li>
             <li><strong>Shortcuts:</strong> Press <code>1</code> / <code>2</code> / <code>3</code> to switch levels,
               <code>P</code> to pause, and <code>R</code> to restart.</li>
@@ -125,6 +124,7 @@
 
     <div class="touch-controls" aria-label="Touch controls">
       <button id="touchLeftBtn" class="btn btn-touch" type="button">◀ Left</button>
+      <button id="touchJumpBtn" class="btn btn-touch btn-jump" type="button">▲ Jump</button>
       <button id="touchSelectBtn" class="btn btn-primary btn-touch" type="button">Select</button>
       <button id="touchRightBtn" class="btn btn-touch" type="button">Right ▶</button>
       <button id="touchResetBtn" class="btn btn-secondary btn-touch" type="button">Reset</button>
