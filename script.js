@@ -365,6 +365,21 @@ let currentSum = 0;
 let roundWon = false;
 let movingObstacles = [];
 let obstacleHitCooldown = 0;
+let score = 0;
+const scorePopups = [];
+
+function addScore(points, x, y, color = "#facc15") {
+  score += points;
+  scorePopups.push({
+    text: `+${points}`,
+    x,
+    y,
+    vy: -42,
+    life: 0.9,
+    maxLife: 0.9,
+    color,
+  });
+}
 
 function loadLevel(idx) {
   currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
@@ -508,6 +523,7 @@ function toggleSelectTile(index) {
     tile.press = 1;
     tile.glow = 1;
     selectedTiles.push(tile.number);
+    addScore(10, tile.cx, tile.cy - 22, "#4ade80");
     spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
   }
 
@@ -515,6 +531,7 @@ function toggleSelectTile(index) {
 
   if (selectedTiles.length === reqSteps && currentSum === targetNumber) {
     solvedTargets[activeTargetIndex] = true;
+    addScore(50, VIRTUAL_W / 2, 140, "#facc15");
     spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
 
     const nextUnsolved = solvedTargets.findIndex((done) => !done);
@@ -528,6 +545,7 @@ function toggleSelectTile(index) {
       });
     } else {
       roundWon = true;
+      addScore(100 * lvl.level, VIRTUAL_W / 2, 118, "#38bdf8");
       spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
       spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
     }
@@ -597,6 +615,13 @@ function updateTiles(dt, t = 0) {
     p.life -= dt;
     if (p.life <= 0) particles.splice(i, 1);
   }
+
+  for (let i = scorePopups.length - 1; i >= 0; i--) {
+    const sp = scorePopups[i];
+    sp.y += sp.vy * dt;
+    sp.life -= dt;
+    if (sp.life <= 0) scorePopups.splice(i, 1);
+  }
 }
 
 function drawParticles() {
@@ -608,6 +633,19 @@ function drawParticles() {
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.size * alpha + 1, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  });
+
+  scorePopups.forEach((sp) => {
+    const alpha = Math.max(0, sp.life / sp.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "900 18px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(sp.text, sp.x + 1, sp.y + 1);
+    ctx.fillStyle = sp.color;
+    ctx.fillText(sp.text, sp.x, sp.y);
     ctx.restore();
   });
 }
@@ -744,6 +782,24 @@ function drawNumberBridge() {
 
 function drawTargetHud() {
   ctx.save();
+
+  // Score badge (top-left)
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(18, 16, 150, 56, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#facc15";
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("SCORE", 93, 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 22px system-ui, sans-serif";
+  ctx.fillText(String(score), 93, 54);
 
   // Main HUD panel
   ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
