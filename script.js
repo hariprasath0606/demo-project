@@ -356,7 +356,7 @@ const LEVELS = [
   },
 ];
 
-let currentLevelIndex = 2; // Default to Level 3 so Phase 9 is immediately visible
+let currentLevelIndex = 0; // Start on Level 1
 let activeTargetIndex = 0;
 let solvedTargets = [];
 let targetNumber = 0;
@@ -720,8 +720,6 @@ function toggleSelectTile(index) {
     }
   }
 }
-
-loadLevel(1);
 
 function spawnTileBurst(x, y, color) {
   for (let i = 0; i < 12; i++) {
@@ -1493,4 +1491,5 @@ function loop(timestamp) {
   requestAnimationFrame(loop);
 }
 
+loadLevel(0);
 requestAnimationFrame(loop);
