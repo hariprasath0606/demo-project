@@ -314,6 +314,67 @@ const tiles = Array.from({ length: PLANK_COUNT }, (_, i) => ({
 let activeTileIndex = -1;
 const particles = [];
 
+let targetNumber = 0;
+let selectedTiles = []; // array of tile numbers currently selected
+let currentSum = 0;
+let roundWon = false;
+let roundWinTimer = 0;
+let roundNumber = 1;
+
+function generateNewTarget() {
+  // Pick 2 or 3 distinct tiles from 1..7 so the target is always solvable
+  const pool = tiles.map((t) => t.number);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const pickCount = Math.random() < 0.5 ? 2 : 3;
+  targetNumber = pool.slice(0, pickCount).reduce((a, b) => a + b, 0);
+  selectedTiles = [];
+  currentSum = 0;
+  roundWon = false;
+  roundWinTimer = 0;
+  tiles.forEach((t) => {
+    t.selected = false;
+    t.visited = false;
+  });
+}
+
+function toggleSelectTile(index) {
+  if (index < 0 || index >= tiles.length || roundWon) return;
+  const tile = tiles[index];
+
+  if (tile.selected) {
+    tile.selected = false;
+    selectedTiles = selectedTiles.filter((n) => n !== tile.number);
+  } else {
+    // Only allow selecting valid tiles that won't exceed the target
+    if (currentSum + tile.number > targetNumber) {
+      tile.press = 1;
+      spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
+      return;
+    }
+    tile.selected = true;
+    tile.visited = true;
+    tile.press = 1;
+    tile.glow = 1;
+    selectedTiles.push(tile.number);
+    spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
+  }
+
+  currentSum = selectedTiles.reduce((a, b) => a + b, 0);
+
+  if (currentSum === targetNumber) {
+    roundWon = true;
+    roundWinTimer = 2.0;
+    spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
+    spawnTileBurst(VIRTUAL_W / 2 - 90, 200, "#4ade80");
+    spawnTileBurst(VIRTUAL_W / 2 + 90, 200, "#38bdf8");
+  }
+}
+
+generateNewTarget();
+
 function spawnTileBurst(x, y, color) {
   for (let i = 0; i < 12; i++) {
     const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
@@ -465,8 +526,16 @@ function drawNumberBridge() {
     ctx.fillStyle = tile.active ? "#ffffff" : "#0f172a";
     ctx.fillText(String(tile.number), 0, 10);
 
-    // Visited checkmark dot
-    if (tile.visited) {
+    // Visited / selected indicator
+    if (tile.selected) {
+      ctx.fillStyle = "#facc15";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(PLANK_W / 2 - 14, -1, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (tile.visited) {
       ctx.fillStyle = tile.active ? "#fef08a" : "#15803d";
       ctx.beginPath();
       ctx.arc(PLANK_W / 2 - 14, -1, 4.5, 0, Math.PI * 2);
@@ -476,25 +545,78 @@ function drawNumberBridge() {
     ctx.restore();
   });
 
-  // Active tile badge
-  if (activeTileIndex !== -1) {
-    const activeTile = tiles[activeTileIndex];
-    ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-    ctx.strokeStyle = activeTile.palette.main;
+  // Target Sum HUD at the top
+  drawTargetHud();
+}
+
+function drawTargetHud() {
+  ctx.save();
+
+  // Main HUD panel
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.strokeStyle = roundWon ? "#4ade80" : "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(VIRTUAL_W / 2 - 225, 16, 450, 62, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Target pill
+  ctx.fillStyle = "#facc15";
+  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("TARGET", VIRTUAL_W / 2 - 145, 34);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 24px system-ui, sans-serif";
+  ctx.fillText(String(targetNumber), VIRTUAL_W / 2 - 145, 57);
+
+  // Divider 1
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(VIRTUAL_W / 2 - 78, 28);
+  ctx.lineTo(VIRTUAL_W / 2 - 78, 66);
+  ctx.stroke();
+
+  // Current Sum
+  ctx.fillStyle = roundWon ? "#4ade80" : "#38bdf8";
+  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.fillText("CURRENT SUM", VIRTUAL_W / 2, 34);
+  ctx.fillStyle = roundWon ? "#86efac" : "#ffffff";
+  ctx.font = "900 24px system-ui, sans-serif";
+  ctx.fillText(String(currentSum), VIRTUAL_W / 2, 57);
+
+  // Divider 2
+  ctx.beginPath();
+  ctx.moveTo(VIRTUAL_W / 2 + 78, 28);
+  ctx.lineTo(VIRTUAL_W / 2 + 78, 66);
+  ctx.stroke();
+
+  // Selected tiles expression
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.fillText("SELECTED", VIRTUAL_W / 2 + 152, 34);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "bold 16px system-ui, sans-serif";
+  const expr = selectedTiles.length ? selectedTiles.join(" + ") : "—";
+  ctx.fillText(expr, VIRTUAL_W / 2 + 152, 56);
+
+  if (roundWon) {
+    ctx.fillStyle = "rgba(21, 128, 61, 0.92)";
+    ctx.strokeStyle = "#86efac";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 74, 22, 148, 38, 19);
+    ctx.roundRect(VIRTUAL_W / 2 - 135, 88, 270, 38, 19);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 17px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`Tile #${activeTile.number}`, VIRTUAL_W / 2, 41);
-    ctx.restore();
+    ctx.font = "bold 16px system-ui, sans-serif";
+    ctx.fillText(`Target Reached! Round ${roundNumber} ✓`, VIRTUAL_W / 2, 107);
   }
+
+  ctx.restore();
 }
 
 const PLAYER_HALF_WIDTH = 16;
@@ -524,6 +646,31 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
     keys.right = true;
     e.preventDefault();
+  }
+  if (e.key === " " || e.key === "Enter") {
+    toggleSelectTile(activeTileIndex);
+    e.preventDefault();
+  }
+  if (e.key === "r" || e.key === "R") {
+    generateNewTarget();
+  }
+});
+
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left) / rect.width) * VIRTUAL_W;
+  const my = ((e.clientY - rect.top) / rect.height) * VIRTUAL_H;
+
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    const left = t.cx - PLANK_W / 2 + 4;
+    const right = t.cx + PLANK_W / 2 - 4;
+    const top = t.cy - 10;
+    const bottom = t.cy + 34;
+    if (mx >= left && mx <= right && my >= top && my <= bottom) {
+      toggleSelectTile(i);
+      break;
+    }
   }
 });
 
@@ -583,16 +730,16 @@ function updatePlayer(dt) {
 
 function drawControlsHint() {
   ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
   ctx.beginPath();
-  ctx.roundRect(VIRTUAL_W / 2 - 122, VIRTUAL_H - 46, 244, 30, 15);
+  ctx.roundRect(VIRTUAL_W / 2 - 205, VIRTUAL_H - 46, 410, 30, 15);
   ctx.fill();
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "600 13px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Move: ← / →  or  A / D  (Stay on bridge)", VIRTUAL_W / 2, VIRTUAL_H - 31);
+  ctx.fillText("Move: ← / → or A / D   •   Select: Space / Click   •   Reset: R", VIRTUAL_W / 2, VIRTUAL_H - 31);
   ctx.restore();
 }
 
@@ -785,6 +932,14 @@ function update(dt) {
 
   updatePlayer(dt);
   updateTiles(dt);
+
+  if (roundWon) {
+    roundWinTimer -= dt;
+    if (roundWinTimer <= 0) {
+      roundNumber += 1;
+      generateNewTarget();
+    }
+  }
 }
 
 function render(t) {
