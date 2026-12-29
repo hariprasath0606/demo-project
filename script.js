@@ -332,15 +332,31 @@ const LEVELS = [
     targets: [8, 12],
     requiredSteps: [2, 2],
     blockedTiles: [],
+    disappearingTiles: [],
     movingObstacles: [
       { x: 360, minX: 250, maxX: 480, speed: 95, dir: 1, radius: 14 },
       { x: 600, minX: 495, maxX: 705, speed: 115, dir: -1, radius: 14 },
     ],
-    hint: "LEVEL 2 (HARD) • SOLVE BOTH TARGETS • PRESS 1/2 TO SWITCH",
+    hint: "LEVEL 2 (HARD) • SOLVE BOTH TARGETS • PRESS 1/2/3 TO SWITCH",
+  },
+  {
+    level: 3,
+    title: "Level 3",
+    difficulty: "Expert",
+    targets: [9, 12, 15],
+    requiredSteps: [2, 3, 3],
+    blockedTiles: [],
+    disappearingTiles: [2, 5], // tiles that periodically fade and disappear
+    movingObstacles: [
+      { x: 290, minX: 235, maxX: 410, speed: 135, dir: 1, radius: 15 },
+      { x: 480, minX: 390, maxX: 590, speed: 145, dir: -1, radius: 15 },
+      { x: 670, minX: 575, maxX: 720, speed: 125, dir: 1, radius: 15 },
+    ],
+    hint: "LEVEL 3 (EXPERT) • 3 TARGETS • WATCH DISAPPEARING TILES • 1/2/3",
   },
 ];
 
-let currentLevelIndex = 1; // Default to Level 2 so Phase 8 is immediately visible
+let currentLevelIndex = 2; // Default to Level 3 so Phase 9 is immediately visible
 let activeTargetIndex = 0;
 let solvedTargets = [];
 let targetNumber = 0;
@@ -362,10 +378,14 @@ function loadLevel(idx) {
   obstacleHitCooldown = 0;
   movingObstacles = lvl.movingObstacles.map((o) => ({ ...o }));
 
-  tiles.forEach((t) => {
+  tiles.forEach((t, i) => {
     t.selected = false;
     t.visited = false;
     t.blocked = lvl.blockedTiles.includes(t.number);
+    t.disappears = (lvl.disappearingTiles || []).includes(t.number);
+    t.visible = true;
+    t.alpha = 1;
+    t.phase = i * 1.9;
   });
 
   player.x = MIN_X;
@@ -438,7 +458,7 @@ function toggleSelectTile(index) {
   const lvl = LEVELS[currentLevelIndex];
   const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
 
-  if (tile.blocked) {
+  if (tile.blocked || tile.visible === false) {
     tile.press = 0.6;
     spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
     return;
@@ -503,7 +523,7 @@ function spawnTileBurst(x, y, color) {
   }
 }
 
-function updateTiles(dt) {
+function updateTiles(dt, t = 0) {
   let newIndex = -1;
   if (player.x >= BRIDGE_START_X && player.x <= BRIDGE_END_X) {
     newIndex = Math.min(
@@ -527,6 +547,16 @@ function updateTiles(dt) {
     tile.press += (targetPress - tile.press) * Math.min(1, dt * 14);
     const targetGlow = tile.active ? 1 : tile.visited ? 0.3 : 0;
     tile.glow += (targetGlow - tile.glow) * Math.min(1, dt * 8);
+
+    // Disappearing tiles cycle smoothly on Expert Level 3
+    if (tile.disappears && !tile.selected) {
+      const cycle = Math.sin(t * 1.1 + tile.phase);
+      tile.visible = cycle > -0.35;
+      tile.alpha = tile.visible ? 1 : 0.18;
+    } else {
+      tile.visible = true;
+      tile.alpha = 1;
+    }
   });
 
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -596,6 +626,7 @@ function drawNumberBridge() {
   tiles.forEach((tile) => {
     const pressOffset = tile.press * 6;
     ctx.save();
+    ctx.globalAlpha = tile.alpha !== undefined ? tile.alpha : 1;
     ctx.translate(tile.cx, tile.cy + pressOffset);
 
     // Glow halo when stepped on or visited
@@ -801,6 +832,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "1") loadLevel(0);
   if (e.key === "2") loadLevel(1);
+  if (e.key === "3") loadLevel(2);
 });
 
 canvas.addEventListener("click", (e) => {
@@ -1066,7 +1098,7 @@ function drawPlayer(t) {
 
 let lastTime = 0;
 
-function update(dt) {
+function update(dt, t) {
   clouds.forEach((c) => {
     c.x += c.speed * dt;
     if (c.x > VIRTUAL_W + 90) c.x = -90;
@@ -1078,7 +1110,7 @@ function update(dt) {
   });
 
   updatePlayer(dt);
-  updateTiles(dt);
+  updateTiles(dt, t);
   updateMovingObstacles(dt);
 }
 
@@ -1107,7 +1139,7 @@ function loop(timestamp) {
   const dt = lastTime ? Math.min(t - lastTime, 0.05) : 0;
   lastTime = t;
 
-  update(dt);
+  update(dt, t);
   render(t);
   requestAnimationFrame(loop);
 }
