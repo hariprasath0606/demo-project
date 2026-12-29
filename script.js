@@ -4,6 +4,16 @@ const ctx = canvas.getContext("2d");
 const VIRTUAL_W = 960;
 const VIRTUAL_H = 600;
 
+const BRIDGE_START_X = 216;
+const BRIDGE_END_X = 744;
+const BRIDGE_SPAN = BRIDGE_END_X - BRIDGE_START_X;
+
+function getBridgeArchY(x) {
+  const clamped = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, x));
+  const p = (clamped - BRIDGE_START_X) / BRIDGE_SPAN;
+  return 372 - Math.sin(p * Math.PI) * 58;
+}
+
 const clouds = [
   { x: 110, y: 92, scale: 1.0, speed: 12 },
   { x: 420, y: 68, scale: 1.25, speed: 8 },
@@ -278,26 +288,102 @@ function drawBanks(t) {
   rightFlowers.forEach((f) => drawFlower(f.x, f.y, f.color, t));
 }
 
-function drawNumberBridge() {
-  const startX = 216;
-  const endX = 744;
-  const span = endX - startX;
-  const plankCount = 7;
-  const plankW = span / plankCount;
-  const plankColors = [
-    "#f87171",
-    "#fb923c",
-    "#facc15",
-    "#4ade80",
-    "#38bdf8",
-    "#818cf8",
-    "#e879f9",
-  ];
+const PLANK_COUNT = 7;
+const PLANK_W = BRIDGE_SPAN / PLANK_COUNT;
+const TILE_COLORS = [
+  { main: "#f87171", dark: "#b91c1c", glow: "#fca5a5" },
+  { main: "#fb923c", dark: "#c2410c", glow: "#fdba74" },
+  { main: "#facc15", dark: "#a16207", glow: "#fef08a" },
+  { main: "#4ade80", dark: "#15803d", glow: "#86efac" },
+  { main: "#38bdf8", dark: "#0369a1", glow: "#7dd3fc" },
+  { main: "#818cf8", dark: "#4338ca", glow: "#a5b4fc" },
+  { main: "#e879f9", dark: "#a21caf", glow: "#f0abfc" },
+];
 
-  const getArchY = (x) => {
-    const p = (x - startX) / span;
-    return 372 - Math.sin(p * Math.PI) * 58;
-  };
+const tiles = Array.from({ length: PLANK_COUNT }, (_, i) => ({
+  number: i + 1,
+  cx: BRIDGE_START_X + i * PLANK_W + PLANK_W / 2,
+  cy: getBridgeArchY(BRIDGE_START_X + i * PLANK_W + PLANK_W / 2),
+  palette: TILE_COLORS[i % TILE_COLORS.length],
+  active: false,
+  visited: false,
+  press: 0, // 0..1 downward press animation
+  glow: 0,  // 0..1 glow intensity
+}));
+
+let activeTileIndex = -1;
+const particles = [];
+
+function spawnTileBurst(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.4;
+    const speed = 55 + Math.random() * 85;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 60,
+      life: 0.65 + Math.random() * 0.25,
+      maxLife: 0.9,
+      size: 3.5 + Math.random() * 3.5,
+      color,
+    });
+  }
+}
+
+function updateTiles(dt) {
+  let newIndex = -1;
+  if (player.x >= BRIDGE_START_X && player.x <= BRIDGE_END_X) {
+    newIndex = Math.min(
+      PLANK_COUNT - 1,
+      Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
+    );
+  }
+
+  if (newIndex !== -1 && newIndex !== activeTileIndex) {
+    const tile = tiles[newIndex];
+    tile.visited = true;
+    tile.press = 1;
+    tile.glow = 1;
+    spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
+  }
+  activeTileIndex = newIndex;
+
+  tiles.forEach((tile, idx) => {
+    tile.active = idx === activeTileIndex;
+    const targetPress = tile.active ? 0.55 : 0;
+    tile.press += (targetPress - tile.press) * Math.min(1, dt * 14);
+    const targetGlow = tile.active ? 1 : tile.visited ? 0.3 : 0;
+    tile.glow += (targetGlow - tile.glow) * Math.min(1, dt * 8);
+  });
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 220 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  particles.forEach((p) => {
+    const alpha = Math.max(0, p.life / p.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * alpha + 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawNumberBridge() {
+  const startX = BRIDGE_START_X;
+  const endX = BRIDGE_END_X;
+  const span = BRIDGE_SPAN;
 
   // Water reflection / shadow under bridge
   ctx.fillStyle = "rgba(12, 74, 110, 0.28)";
@@ -316,16 +402,16 @@ function drawNumberBridge() {
   ctx.beginPath();
   for (let i = 0; i <= 30; i++) {
     const x = startX + (span * i) / 30;
-    const y = getArchY(x) - 34;
+    const y = getBridgeArchY(x) - 34;
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
   ctx.stroke();
 
   // Posts along bridge
-  for (let i = 0; i <= plankCount; i++) {
-    const x = startX + i * plankW;
-    const y = getArchY(x);
+  for (let i = 0; i <= PLANK_COUNT; i++) {
+    const x = startX + i * PLANK_W;
+    const y = getBridgeArchY(x);
     ctx.fillStyle = "#92400e";
     ctx.fillRect(x - 4, y - 38, 8, 44);
     ctx.fillStyle = "#fef08a";
@@ -334,48 +420,81 @@ function drawNumberBridge() {
     ctx.fill();
   }
 
-  // Numbered planks
-  for (let i = 0; i < plankCount; i++) {
-    const cx = startX + i * plankW + plankW / 2;
-    const cy = getArchY(cx);
-
+  // Interactive numbered tiles
+  tiles.forEach((tile) => {
+    const pressOffset = tile.press * 6;
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(tile.cx, tile.cy + pressOffset);
 
-    // Subtle wooden thickness shadow
-    ctx.fillStyle = "#451a03";
+    // Glow halo when stepped on or visited
+    if (tile.glow > 0.05) {
+      ctx.shadowColor = tile.palette.glow;
+      ctx.shadowBlur = 18 * tile.glow;
+    }
+
+    // 3D dark base
+    ctx.fillStyle = tile.palette.dark;
     ctx.beginPath();
-    ctx.roundRect(-plankW / 2 + 4, 4, plankW - 8, 28, 7);
+    ctx.roundRect(-PLANK_W / 2 + 4, 4, PLANK_W - 8, 28, 8);
     ctx.fill();
 
-    // Colored numbered tile
-    ctx.fillStyle = plankColors[i % plankColors.length];
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3;
+    // Main tile face
+    ctx.fillStyle = tile.palette.main;
+    ctx.strokeStyle = tile.active ? "#fef08a" : "#ffffff";
+    ctx.lineWidth = tile.active ? 4 : 3;
     ctx.beginPath();
-    ctx.roundRect(-plankW / 2 + 4, -6, plankW - 8, 32, 7);
+    ctx.roundRect(-PLANK_W / 2 + 4, -7, PLANK_W - 8, 33, 8);
     ctx.fill();
     ctx.stroke();
 
-    // Number label
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 20px system-ui, sans-serif";
+    ctx.shadowBlur = 0;
+
+    // Glossy top highlight strip
+    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.beginPath();
+    ctx.roundRect(-PLANK_W / 2 + 9, -3, PLANK_W - 18, 9, 4);
+    ctx.fill();
+
+    // Bold number label
+    ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+    ctx.font = "900 22px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(i + 1), 0, 10);
+    ctx.fillText(String(tile.number), 0, 12);
+
+    ctx.fillStyle = tile.active ? "#ffffff" : "#0f172a";
+    ctx.fillText(String(tile.number), 0, 10);
+
+    // Visited checkmark dot
+    if (tile.visited) {
+      ctx.fillStyle = tile.active ? "#fef08a" : "#15803d";
+      ctx.beginPath();
+      ctx.arc(PLANK_W / 2 - 14, -1, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
+  });
+
+  // Active tile badge
+  if (activeTileIndex !== -1) {
+    const activeTile = tiles[activeTileIndex];
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.strokeStyle = activeTile.palette.main;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(VIRTUAL_W / 2 - 74, 22, 148, 38, 19);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 17px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`Tile #${activeTile.number}`, VIRTUAL_W / 2, 41);
+    ctx.restore();
   }
-}
-
-const BRIDGE_START_X = 216;
-const BRIDGE_END_X = 744;
-const BRIDGE_SPAN = BRIDGE_END_X - BRIDGE_START_X;
-
-function getBridgeArchY(x) {
-  const clamped = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, x));
-  const p = (clamped - BRIDGE_START_X) / BRIDGE_SPAN;
-  return 372 - Math.sin(p * Math.PI) * 58;
 }
 
 const player = {
@@ -610,6 +729,7 @@ function update(dt) {
   });
 
   updatePlayer(dt);
+  updateTiles(dt);
 }
 
 function render(t) {
@@ -624,6 +744,7 @@ function render(t) {
   drawWater(t);
   drawBanks(t);
   drawNumberBridge();
+  drawParticles();
   drawPlayer(t);
 
   ctx.restore();
