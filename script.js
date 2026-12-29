@@ -314,40 +314,130 @@ const tiles = Array.from({ length: PLANK_COUNT }, (_, i) => ({
 let activeTileIndex = -1;
 const particles = [];
 
-const LEVEL_1 = {
-  level: 1,
-  title: "Level 1",
-  target: 9,
-  requiredSteps: 2,
-  blockedTiles: [3, 6], // tile numbers with static obstacles
-};
+const LEVELS = [
+  {
+    level: 1,
+    title: "Level 1",
+    difficulty: "Medium",
+    targets: [9],
+    requiredSteps: [2],
+    blockedTiles: [3, 6],
+    movingObstacles: [],
+    hint: "LEVEL 1 (MEDIUM) • PICK 2 TILES TO MATCH 9",
+  },
+  {
+    level: 2,
+    title: "Level 2",
+    difficulty: "Hard",
+    targets: [8, 12],
+    requiredSteps: [2, 2],
+    blockedTiles: [],
+    movingObstacles: [
+      { x: 360, minX: 250, maxX: 480, speed: 95, dir: 1, radius: 14 },
+      { x: 600, minX: 495, maxX: 705, speed: 115, dir: -1, radius: 14 },
+    ],
+    hint: "LEVEL 2 (HARD) • SOLVE BOTH TARGETS • PRESS 1/2 TO SWITCH",
+  },
+];
 
-let targetNumber = LEVEL_1.target;
-let selectedTiles = []; // array of tile numbers currently selected
+let currentLevelIndex = 1; // Default to Level 2 so Phase 8 is immediately visible
+let activeTargetIndex = 0;
+let solvedTargets = [];
+let targetNumber = 0;
+let selectedTiles = [];
 let currentSum = 0;
 let roundWon = false;
-let roundNumber = 1;
+let movingObstacles = [];
+let obstacleHitCooldown = 0;
 
-function loadLevel1() {
-  targetNumber = LEVEL_1.target;
+function loadLevel(idx) {
+  currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
+  const lvl = LEVELS[currentLevelIndex];
+  activeTargetIndex = 0;
+  solvedTargets = lvl.targets.map(() => false);
+  targetNumber = lvl.targets[0];
   selectedTiles = [];
   currentSum = 0;
   roundWon = false;
+  obstacleHitCooldown = 0;
+  movingObstacles = lvl.movingObstacles.map((o) => ({ ...o }));
+
   tiles.forEach((t) => {
     t.selected = false;
     t.visited = false;
-    t.blocked = LEVEL_1.blockedTiles.includes(t.number);
+    t.blocked = lvl.blockedTiles.includes(t.number);
   });
+
   player.x = MIN_X;
   player.vx = 0;
   player.facing = 1;
 }
 
+function updateMovingObstacles(dt) {
+  if (obstacleHitCooldown > 0) {
+    obstacleHitCooldown = Math.max(0, obstacleHitCooldown - dt);
+  }
+
+  movingObstacles.forEach((obs) => {
+    obs.x += obs.speed * obs.dir * dt;
+    if (obs.x <= obs.minX) {
+      obs.x = obs.minX;
+      obs.dir = 1;
+    } else if (obs.x >= obs.maxX) {
+      obs.x = obs.maxX;
+      obs.dir = -1;
+    }
+
+    const oy = getBridgeArchY(obs.x) - 16;
+    const dx = player.x - obs.x;
+    const dy = (player.y - 20) - oy;
+    if (Math.hypot(dx, dy) < obs.radius + 14 && obstacleHitCooldown <= 0) {
+      obstacleHitCooldown = 0.6;
+      const knock = dx >= 0 ? 1 : -1;
+      player.vx = knock * 200;
+      spawnTileBurst(player.x, player.y - 24, "#ef4444");
+    }
+  });
+}
+
+function drawMovingObstacles(t) {
+  movingObstacles.forEach((obs) => {
+    const oy = getBridgeArchY(obs.x) - 16 + Math.sin(t * 6) * 2;
+    ctx.save();
+    ctx.translate(obs.x, oy);
+
+    // Shadow
+    ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, obs.radius, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Moving hazard orb
+    ctx.fillStyle = "#dc2626";
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Warning stripe / eye
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(-4, -3, 2.5, 0, Math.PI * 2);
+    ctx.arc(4, -3, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  });
+}
+
 function toggleSelectTile(index) {
   if (index < 0 || index >= tiles.length || roundWon) return;
   const tile = tiles[index];
+  const lvl = LEVELS[currentLevelIndex];
+  const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
 
-  // Prevent selecting blocked obstacle tiles
   if (tile.blocked) {
     tile.press = 0.6;
     spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
@@ -358,8 +448,7 @@ function toggleSelectTile(index) {
     tile.selected = false;
     selectedTiles = selectedTiles.filter((n) => n !== tile.number);
   } else {
-    // Two-step puzzle: allow up to 2 tiles and don't exceed target
-    if (selectedTiles.length >= LEVEL_1.requiredSteps || currentSum + tile.number > targetNumber) {
+    if (selectedTiles.length >= reqSteps || currentSum + tile.number > targetNumber) {
       tile.press = 1;
       spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
       return;
@@ -374,15 +463,28 @@ function toggleSelectTile(index) {
 
   currentSum = selectedTiles.reduce((a, b) => a + b, 0);
 
-  if (selectedTiles.length === LEVEL_1.requiredSteps && currentSum === targetNumber) {
-    roundWon = true;
+  if (selectedTiles.length === reqSteps && currentSum === targetNumber) {
+    solvedTargets[activeTargetIndex] = true;
     spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
-    spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
-    spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
+
+    const nextUnsolved = solvedTargets.findIndex((done) => !done);
+    if (nextUnsolved !== -1) {
+      activeTargetIndex = nextUnsolved;
+      targetNumber = lvl.targets[activeTargetIndex];
+      selectedTiles = [];
+      currentSum = 0;
+      tiles.forEach((t) => {
+        t.selected = false;
+      });
+    } else {
+      roundWon = true;
+      spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
+      spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
+    }
   }
 }
 
-loadLevel1();
+loadLevel(1);
 
 function spawnTileBurst(x, y, color) {
   for (let i = 0; i < 12; i++) {
@@ -637,21 +739,26 @@ function drawTargetHud() {
     ctx.strokeStyle = "#86efac";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 175, 88, 350, 40, 20);
+    ctx.roundRect(VIRTUAL_W / 2 - 185, 88, 370, 40, 20);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 16px system-ui, sans-serif";
-    ctx.fillText("Level 1 Complete! Press R to Replay", VIRTUAL_W / 2, 108);
+    ctx.fillText(`${LEVELS[currentLevelIndex].title} Complete! Press R to Replay`, VIRTUAL_W / 2, 108);
   } else {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    const lvl = LEVELS[currentLevelIndex];
+    const progressLabel =
+      lvl.targets.length > 1
+        ? `TARGET ${activeTargetIndex + 1}/${lvl.targets.length} (${solvedTargets.filter(Boolean).length} DONE) • ${lvl.hint}`
+        : lvl.hint;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
     ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 115, 86, 230, 26, 13);
+    ctx.roundRect(VIRTUAL_W / 2 - 220, 86, 440, 26, 13);
     ctx.fill();
     ctx.fillStyle = "#bae6fd";
-    ctx.font = "bold 12px system-ui, sans-serif";
-    ctx.fillText("LEVEL 1 • PICK 2 TILES TO MATCH 9", VIRTUAL_W / 2, 99);
+    ctx.font = "bold 11.5px system-ui, sans-serif";
+    ctx.fillText(progressLabel, VIRTUAL_W / 2, 99);
   }
 
   ctx.restore();
@@ -690,8 +797,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   if (e.key === "r" || e.key === "R") {
-    loadLevel1();
+    loadLevel(currentLevelIndex);
   }
+  if (e.key === "1") loadLevel(0);
+  if (e.key === "2") loadLevel(1);
 });
 
 canvas.addEventListener("click", (e) => {
@@ -970,6 +1079,7 @@ function update(dt) {
 
   updatePlayer(dt);
   updateTiles(dt);
+  updateMovingObstacles(dt);
 }
 
 function render(t) {
@@ -984,6 +1094,7 @@ function render(t) {
   drawWater(t);
   drawBanks(t);
   drawNumberBridge();
+  drawMovingObstacles(t);
   drawParticles();
   drawPlayer(t);
   drawControlsHint();
