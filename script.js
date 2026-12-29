@@ -314,42 +314,52 @@ const tiles = Array.from({ length: PLANK_COUNT }, (_, i) => ({
 let activeTileIndex = -1;
 const particles = [];
 
-let targetNumber = 0;
+const LEVEL_1 = {
+  level: 1,
+  title: "Level 1",
+  target: 9,
+  requiredSteps: 2,
+  blockedTiles: [3, 6], // tile numbers with static obstacles
+};
+
+let targetNumber = LEVEL_1.target;
 let selectedTiles = []; // array of tile numbers currently selected
 let currentSum = 0;
 let roundWon = false;
-let roundWinTimer = 0;
 let roundNumber = 1;
 
-function generateNewTarget() {
-  // Pick 2 or 3 distinct tiles from 1..7 so the target is always solvable
-  const pool = tiles.map((t) => t.number);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const pickCount = Math.random() < 0.5 ? 2 : 3;
-  targetNumber = pool.slice(0, pickCount).reduce((a, b) => a + b, 0);
+function loadLevel1() {
+  targetNumber = LEVEL_1.target;
   selectedTiles = [];
   currentSum = 0;
   roundWon = false;
-  roundWinTimer = 0;
   tiles.forEach((t) => {
     t.selected = false;
     t.visited = false;
+    t.blocked = LEVEL_1.blockedTiles.includes(t.number);
   });
+  player.x = MIN_X;
+  player.vx = 0;
+  player.facing = 1;
 }
 
 function toggleSelectTile(index) {
   if (index < 0 || index >= tiles.length || roundWon) return;
   const tile = tiles[index];
 
+  // Prevent selecting blocked obstacle tiles
+  if (tile.blocked) {
+    tile.press = 0.6;
+    spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
+    return;
+  }
+
   if (tile.selected) {
     tile.selected = false;
     selectedTiles = selectedTiles.filter((n) => n !== tile.number);
   } else {
-    // Only allow selecting valid tiles that won't exceed the target
-    if (currentSum + tile.number > targetNumber) {
+    // Two-step puzzle: allow up to 2 tiles and don't exceed target
+    if (selectedTiles.length >= LEVEL_1.requiredSteps || currentSum + tile.number > targetNumber) {
       tile.press = 1;
       spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
       return;
@@ -364,16 +374,15 @@ function toggleSelectTile(index) {
 
   currentSum = selectedTiles.reduce((a, b) => a + b, 0);
 
-  if (currentSum === targetNumber) {
+  if (selectedTiles.length === LEVEL_1.requiredSteps && currentSum === targetNumber) {
     roundWon = true;
-    roundWinTimer = 2.0;
     spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
-    spawnTileBurst(VIRTUAL_W / 2 - 90, 200, "#4ade80");
-    spawnTileBurst(VIRTUAL_W / 2 + 90, 200, "#38bdf8");
+    spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
+    spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
   }
 }
 
-generateNewTarget();
+loadLevel1();
 
 function spawnTileBurst(x, y, color) {
   for (let i = 0; i < 12; i++) {
@@ -500,8 +509,8 @@ function drawNumberBridge() {
     ctx.fill();
 
     // Main tile face
-    ctx.fillStyle = tile.palette.main;
-    ctx.strokeStyle = tile.active ? "#fef08a" : "#ffffff";
+    ctx.fillStyle = tile.blocked ? "#475569" : tile.palette.main;
+    ctx.strokeStyle = tile.active ? "#fef08a" : tile.blocked ? "#94a3b8" : "#ffffff";
     ctx.lineWidth = tile.active ? 4 : 3;
     ctx.beginPath();
     ctx.roundRect(-PLANK_W / 2 + 4, -7, PLANK_W - 8, 33, 8);
@@ -511,7 +520,7 @@ function drawNumberBridge() {
     ctx.shadowBlur = 0;
 
     // Glossy top highlight strip
-    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.fillStyle = tile.blocked ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.35)";
     ctx.beginPath();
     ctx.roundRect(-PLANK_W / 2 + 9, -3, PLANK_W - 18, 9, 4);
     ctx.fill();
@@ -523,8 +532,29 @@ function drawNumberBridge() {
     ctx.textBaseline = "middle";
     ctx.fillText(String(tile.number), 0, 12);
 
-    ctx.fillStyle = tile.active ? "#ffffff" : "#0f172a";
+    ctx.fillStyle = tile.blocked ? "#cbd5e1" : tile.active ? "#ffffff" : "#0f172a";
     ctx.fillText(String(tile.number), 0, 10);
+
+    // Static obstacle crate on blocked tiles
+    if (tile.blocked) {
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-14, -29, 28, 22, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Diagonal warning cross on crate
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-9, -24);
+      ctx.lineTo(9, -12);
+      ctx.moveTo(9, -24);
+      ctx.lineTo(-9, -12);
+      ctx.stroke();
+    }
 
     // Visited / selected indicator
     if (tile.selected) {
@@ -603,17 +633,25 @@ function drawTargetHud() {
   ctx.fillText(expr, VIRTUAL_W / 2 + 152, 56);
 
   if (roundWon) {
-    ctx.fillStyle = "rgba(21, 128, 61, 0.92)";
+    ctx.fillStyle = "rgba(21, 128, 61, 0.94)";
     ctx.strokeStyle = "#86efac";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(VIRTUAL_W / 2 - 135, 88, 270, 38, 19);
+    ctx.roundRect(VIRTUAL_W / 2 - 175, 88, 350, 40, 20);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 16px system-ui, sans-serif";
-    ctx.fillText(`Target Reached! Round ${roundNumber} ✓`, VIRTUAL_W / 2, 107);
+    ctx.fillText("Level 1 Complete! Press R to Replay", VIRTUAL_W / 2, 108);
+  } else {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.beginPath();
+    ctx.roundRect(VIRTUAL_W / 2 - 115, 86, 230, 26, 13);
+    ctx.fill();
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.fillText("LEVEL 1 • PICK 2 TILES TO MATCH 9", VIRTUAL_W / 2, 99);
   }
 
   ctx.restore();
@@ -652,7 +690,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   if (e.key === "r" || e.key === "R") {
-    generateNewTarget();
+    loadLevel1();
   }
 });
 
@@ -932,14 +970,6 @@ function update(dt) {
 
   updatePlayer(dt);
   updateTiles(dt);
-
-  if (roundWon) {
-    roundWinTimer -= dt;
-    if (roundWinTimer <= 0) {
-      roundNumber += 1;
-      generateNewTarget();
-    }
-  }
 }
 
 function render(t) {
