@@ -1300,6 +1300,25 @@ function drawGameOverOverlay() {
   ctx.restore();
 }
 
+const hudLevel = document.getElementById("hudLevel");
+const hudTarget = document.getElementById("hudTarget");
+const hudSum = document.getElementById("hudSum");
+const hudScore = document.getElementById("hudScore");
+const hudTime = document.getElementById("hudTime");
+
+function syncHtmlHud() {
+  if (!hudLevel) return;
+  const lvl = LEVELS[currentLevelIndex];
+  hudLevel.textContent = `${lvl.level} (${lvl.difficulty})`;
+  hudTarget.textContent = String(targetNumber);
+  hudSum.textContent = String(currentSum);
+  hudScore.textContent = String(score);
+  const mins = Math.floor(Math.max(0, timeRemaining) / 60);
+  const secs = Math.floor(Math.max(0, timeRemaining) % 60);
+  hudTime.textContent = `${mins}:${String(secs).padStart(2, "0")}`;
+  hudTime.parentElement.classList.toggle("low-time", timeRemaining <= 10);
+}
+
 function render(t) {
   ctx.save();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -1327,6 +1346,7 @@ function loop(timestamp) {
   lastTime = t;
 
   update(dt, t);
+  syncHtmlHud();
   render(t);
   requestAnimationFrame(loop);
 }

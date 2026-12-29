@@ -11,6 +11,28 @@
     <header class="game-header">
       <h1>Number Bridge</h1>
     </header>
+    <div id="gameHud" class="game-hud" aria-label="Game status">
+      <div class="hud-item">
+        <span class="hud-label">Level</span>
+        <span id="hudLevel" class="hud-value">1</span>
+      </div>
+      <div class="hud-item hud-target">
+        <span class="hud-label">Target</span>
+        <span id="hudTarget" class="hud-value">9</span>
+      </div>
+      <div class="hud-item hud-sum">
+        <span class="hud-label">Current Sum</span>
+        <span id="hudSum" class="hud-value">0</span>
+      </div>
+      <div class="hud-item hud-score">
+        <span class="hud-label">Score</span>
+        <span id="hudScore" class="hud-value">0</span>
+      </div>
+      <div class="hud-item hud-time">
+        <span class="hud-label">Time</span>
+        <span id="hudTime" class="hud-value">1:30</span>
+      </div>
+    </div>
     <div class="canvas-container">
       <canvas id="gameCanvas" width="800" height="500"></canvas>
 
