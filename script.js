@@ -367,6 +367,9 @@ let movingObstacles = [];
 let obstacleHitCooldown = 0;
 let score = 0;
 const scorePopups = [];
+let timeRemaining = 60;
+let isGameOver = false;
+const LEVEL_TIME_LIMITS = [60, 75, 90];
 
 function addScore(points, x, y, color = "#facc15") {
   score += points;
@@ -390,6 +393,8 @@ function loadLevel(idx) {
   selectedTiles = [];
   currentSum = 0;
   roundWon = false;
+  isGameOver = false;
+  timeRemaining = LEVEL_TIME_LIMITS[currentLevelIndex] || 60;
   obstacleHitCooldown = 0;
   movingObstacles = lvl.movingObstacles.map((o) => ({ ...o }));
 
@@ -498,7 +503,7 @@ function drawMovingObstacles(t) {
 }
 
 function toggleSelectTile(index) {
-  if (index < 0 || index >= tiles.length || roundWon) return;
+  if (index < 0 || index >= tiles.length || roundWon || isGameOver) return;
   const tile = tiles[index];
   const lvl = LEVELS[currentLevelIndex];
   const reqSteps = lvl.requiredSteps[activeTargetIndex] || 2;
@@ -800,6 +805,25 @@ function drawTargetHud() {
   ctx.fillStyle = "#ffffff";
   ctx.font = "900 22px system-ui, sans-serif";
   ctx.fillText(String(score), 93, 54);
+
+  // Timer badge (top-right)
+  const lowTime = timeRemaining <= 10;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.strokeStyle = lowTime ? "#ef4444" : "#38bdf8";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(VIRTUAL_W - 168, 16, 150, 56, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = lowTime ? "#f87171" : "#38bdf8";
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.fillText("TIME LEFT", VIRTUAL_W - 93, 32);
+  ctx.fillStyle = lowTime ? "#fecaca" : "#ffffff";
+  ctx.font = "900 22px system-ui, sans-serif";
+  const mins = Math.floor(Math.max(0, timeRemaining) / 60);
+  const secs = Math.floor(Math.max(0, timeRemaining) % 60);
+  ctx.fillText(`${mins}:${String(secs).padStart(2, "0")}`, VIRTUAL_W - 93, 54);
 
   // Main HUD panel
   ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
@@ -1204,9 +1228,46 @@ function update(dt, t) {
     if (b.x > VIRTUAL_W + 40) b.x = -40;
   });
 
-  updatePlayer(dt);
-  updateTiles(dt, t);
-  updateMovingObstacles(dt);
+  if (!roundWon && !isGameOver) {
+    timeRemaining -= dt;
+    if (timeRemaining <= 0) {
+      timeRemaining = 0;
+      isGameOver = true;
+    }
+    updatePlayer(dt);
+    updateTiles(dt, t);
+    updateMovingObstacles(dt);
+  }
+}
+
+function drawGameOverOverlay() {
+  if (!isGameOver) return;
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#ef4444";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(VIRTUAL_W / 2 - 200, VIRTUAL_H / 2 - 90, 400, 180, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#f87171";
+  ctx.font = "900 32px system-ui, sans-serif";
+  ctx.fillText("TIME'S UP!", VIRTUAL_W / 2, VIRTUAL_H / 2 - 36);
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "bold 18px system-ui, sans-serif";
+  ctx.fillText(`Final Score: ${score}`, VIRTUAL_W / 2, VIRTUAL_H / 2 + 12);
+
+  ctx.fillStyle = "#facc15";
+  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.fillText("Press R to Restart Level", VIRTUAL_W / 2, VIRTUAL_H / 2 + 52);
+  ctx.restore();
 }
 
 function render(t) {
@@ -1225,6 +1286,7 @@ function render(t) {
   drawParticles();
   drawPlayer(t);
   drawControlsHint();
+  drawGameOverOverlay();
 
   ctx.restore();
 }
