@@ -379,8 +379,75 @@ const instructionsBtn = document.getElementById("instructionsBtn");
 const backToMenuBtn = document.getElementById("backToMenuBtn");
 const startFromInstructionsBtn = document.getElementById("startFromInstructionsBtn");
 
+const soundToggleBtn = document.getElementById("soundToggleBtn");
+let soundEnabled = true;
+let audioCtx = null;
+let bgmTimer = null;
+let stepSoundCooldown = 0;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playTone(freq, duration = 0.12, type = "sine", volume = 0.08) {
+  if (!soundEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+const playMoveSound = () => playTone(210, 0.05, "triangle", 0.03);
+const playCorrectSound = () => {
+  playTone(523.25, 0.1, "sine", 0.09);
+  setTimeout(() => playTone(659.25, 0.14, "sine", 0.09), 70);
+};
+const playWrongSound = () => playTone(165, 0.18, "sawtooth", 0.07);
+const playLevelCompleteSound = () => {
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.18, "triangle", 0.09), i * 95);
+  });
+};
+
+function startBgmLoop() {
+  if (bgmTimer) return;
+  const melody = [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 392.0];
+  let idx = 0;
+  bgmTimer = setInterval(() => {
+    if (soundEnabled && gameStarted && !roundWon && !isGameOver) {
+      playTone(melody[idx % melody.length], 0.22, "sine", 0.025);
+      idx++;
+    }
+  }, 420);
+}
+
+if (soundToggleBtn) {
+  soundToggleBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggleBtn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    if (soundEnabled) {
+      ensureAudio();
+      startBgmLoop();
+    }
+  });
+}
+
 function startGame() {
   gameStarted = true;
+  ensureAudio();
+  startBgmLoop();
   if (menuOverlay) menuOverlay.classList.add("hidden");
   if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
   loadLevel(currentLevelIndex);
@@ -540,6 +607,7 @@ function toggleSelectTile(index) {
 
   if (tile.blocked || tile.visible === false) {
     tile.press = 0.6;
+    playWrongSound();
     spawnTileBurst(tile.cx, tile.cy - 6, "#ef4444");
     return;
   }
@@ -550,6 +618,7 @@ function toggleSelectTile(index) {
   } else {
     if (selectedTiles.length >= reqSteps || currentSum + tile.number > targetNumber) {
       tile.press = 1;
+      playWrongSound();
       spawnTileBurst(tile.cx, tile.cy - 4, "#ef4444");
       return;
     }
@@ -559,6 +628,7 @@ function toggleSelectTile(index) {
     tile.glow = 1;
     selectedTiles.push(tile.number);
     addScore(10, tile.cx, tile.cy - 22, "#4ade80");
+    playCorrectSound();
     spawnTileBurst(tile.cx, tile.cy - 4, tile.palette.glow);
   }
 
@@ -567,6 +637,7 @@ function toggleSelectTile(index) {
   if (selectedTiles.length === reqSteps && currentSum === targetNumber) {
     solvedTargets[activeTargetIndex] = true;
     addScore(50, VIRTUAL_W / 2, 140, "#facc15");
+    playCorrectSound();
     spawnTileBurst(VIRTUAL_W / 2, 160, "#facc15");
 
     const nextUnsolved = solvedTargets.findIndex((done) => !done);
@@ -581,6 +652,7 @@ function toggleSelectTile(index) {
     } else {
       roundWon = true;
       addScore(100 * lvl.level, VIRTUAL_W / 2, 118, "#38bdf8");
+      playLevelCompleteSound();
       spawnTileBurst(VIRTUAL_W / 2 - 110, 210, "#4ade80");
       spawnTileBurst(VIRTUAL_W / 2 + 110, 210, "#38bdf8");
     }
@@ -1041,8 +1113,13 @@ function updatePlayer(dt) {
 
   const speedAbs = Math.abs(player.vx);
   player.isWalking = speedAbs > 8;
+  stepSoundCooldown = Math.max(0, stepSoundCooldown - dt);
   if (player.isWalking) {
     player.walkTime += dt * (4 + (speedAbs / player.maxSpeed) * 9);
+    if (stepSoundCooldown <= 0) {
+      playMoveSound();
+      stepSoundCooldown = 0.24;
+    }
   } else {
     player.walkTime = 0;
   }
