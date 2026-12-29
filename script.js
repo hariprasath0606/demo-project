@@ -369,7 +369,37 @@ let score = 0;
 const scorePopups = [];
 let timeRemaining = 60;
 let isGameOver = false;
+let gameStarted = false;
 const LEVEL_TIME_LIMITS = [60, 75, 90];
+
+const menuOverlay = document.getElementById("menuOverlay");
+const instructionsOverlay = document.getElementById("instructionsOverlay");
+const startBtn = document.getElementById("startBtn");
+const instructionsBtn = document.getElementById("instructionsBtn");
+const backToMenuBtn = document.getElementById("backToMenuBtn");
+const startFromInstructionsBtn = document.getElementById("startFromInstructionsBtn");
+
+function startGame() {
+  gameStarted = true;
+  if (menuOverlay) menuOverlay.classList.add("hidden");
+  if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
+  loadLevel(currentLevelIndex);
+}
+
+if (startBtn) startBtn.addEventListener("click", startGame);
+if (startFromInstructionsBtn) startFromInstructionsBtn.addEventListener("click", startGame);
+if (instructionsBtn) {
+  instructionsBtn.addEventListener("click", () => {
+    if (menuOverlay) menuOverlay.classList.add("hidden");
+    if (instructionsOverlay) instructionsOverlay.classList.remove("hidden");
+  });
+}
+if (backToMenuBtn) {
+  backToMenuBtn.addEventListener("click", () => {
+    if (instructionsOverlay) instructionsOverlay.classList.add("hidden");
+    if (menuOverlay) menuOverlay.classList.remove("hidden");
+  });
+}
 
 function addScore(points, x, y, color = "#facc15") {
   score += points;
@@ -1228,7 +1258,7 @@ function update(dt, t) {
     if (b.x > VIRTUAL_W + 40) b.x = -40;
   });
 
-  if (!roundWon && !isGameOver) {
+  if (gameStarted && !roundWon && !isGameOver) {
     timeRemaining -= dt;
     if (timeRemaining <= 0) {
       timeRemaining = 0;
