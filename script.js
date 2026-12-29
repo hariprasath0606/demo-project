@@ -421,32 +421,62 @@ function updateMovingObstacles(dt) {
 }
 
 function drawMovingObstacles(t) {
+  const isExpert = currentLevelIndex === 2;
   movingObstacles.forEach((obs) => {
-    const oy = getBridgeArchY(obs.x) - 16 + Math.sin(t * 6) * 2;
+    const hover = isExpert ? Math.sin(t * 7 + obs.x * 0.03) * 4 : Math.sin(t * 5) * 1.5;
+    const oy = getBridgeArchY(obs.x) - 16 + hover;
     ctx.save();
     ctx.translate(obs.x, oy);
 
     // Shadow
     ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
     ctx.beginPath();
-    ctx.ellipse(0, 14, obs.radius, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 14 - hover * 0.4, obs.radius, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Moving hazard orb
-    ctx.fillStyle = "#dc2626";
-    ctx.strokeStyle = "#fef08a";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (isExpert) {
+      // Level 3: Glowing spike hazard drone
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#991b1b";
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = t * 3 + (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? obs.radius + 4 : obs.radius - 4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
 
-    // Warning stripe / eye
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.arc(-4, -3, 2.5, 0, Math.PI * 2);
-    ctx.arc(4, -3, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Level 2: Rotating striped roller barrier
+      ctx.rotate(t * 4 * obs.dir);
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#451a03";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-obs.radius + 3, 0);
+      ctx.lineTo(obs.radius - 3, 0);
+      ctx.moveTo(0, -obs.radius + 3);
+      ctx.lineTo(0, obs.radius - 3);
+      ctx.stroke();
+    }
 
     ctx.restore();
   });
@@ -884,6 +914,15 @@ function updatePlayer(dt) {
     player.x = MAX_X;
     if (player.vx > 25) player.hitEdge = 1;
     player.vx = 0;
+  }
+
+  // Slow down player slightly when passing over static obstacle crates (Level 1)
+  const underIdx = Math.min(
+    PLANK_COUNT - 1,
+    Math.max(0, Math.floor((player.x - BRIDGE_START_X) / PLANK_W))
+  );
+  if (tiles[underIdx] && tiles[underIdx].blocked && Math.abs(player.vx) > 95) {
+    player.vx = Math.sign(player.vx) * 95;
   }
 
   if (player.hitEdge > 0) {
