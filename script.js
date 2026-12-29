@@ -370,7 +370,22 @@ const scorePopups = [];
 let timeRemaining = 60;
 let isGameOver = false;
 let gameStarted = false;
+let isPaused = false;
 const LEVEL_TIME_LIMITS = [60, 75, 90];
+
+const pauseBtn = document.getElementById("pauseBtn");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const resumeBtn = document.getElementById("resumeBtn");
+
+function togglePause() {
+  if (!gameStarted || roundWon || isGameOver) return;
+  isPaused = !isPaused;
+  if (pauseBtn) pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+  if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !isPaused);
+}
+
+if (pauseBtn) pauseBtn.addEventListener("click", togglePause);
+if (resumeBtn) resumeBtn.addEventListener("click", togglePause);
 
 const menuOverlay = document.getElementById("menuOverlay");
 const instructionsOverlay = document.getElementById("instructionsOverlay");
@@ -1042,6 +1057,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "r" || e.key === "R") {
     loadLevel(currentLevelIndex);
   }
+  if (e.key === "p" || e.key === "P") togglePause();
   if (e.key === "1") loadLevel(0);
   if (e.key === "2") loadLevel(1);
   if (e.key === "3") loadLevel(2);
@@ -1335,7 +1351,7 @@ function update(dt, t) {
     if (b.x > VIRTUAL_W + 40) b.x = -40;
   });
 
-  if (gameStarted && !roundWon && !isGameOver) {
+  if (gameStarted && !isPaused && !roundWon && !isGameOver) {
     timeRemaining -= dt;
     if (timeRemaining <= 0) {
       timeRemaining = 0;

@@ -10,7 +10,10 @@
   <main class="game-wrapper">
     <header class="game-header">
       <h1>Number Bridge</h1>
-      <button id="soundToggleBtn" class="btn btn-secondary btn-sm" type="button">Sound: ON</button>
+      <div class="header-actions">
+        <button id="pauseBtn" class="btn btn-secondary btn-sm" type="button">Pause</button>
+        <button id="soundToggleBtn" class="btn btn-secondary btn-sm" type="button">Sound: ON</button>
+      </div>
     </header>
     <div id="gameHud" class="game-hud" aria-label="Game status">
       <div class="hud-item">
@@ -56,11 +59,21 @@
             <li><strong>Select Tiles:</strong> Press <code>Space</code> / <code>Enter</code> on a tile or click it directly.</li>
             <li><strong>Target Sum:</strong> Combine the required number of tiles to match the exact target sum without going over.</li>
             <li><strong>Obstacles:</strong> Avoid moving hazards and skip blocked crates on Level 1. Watch for disappearing tiles on Level 3!</li>
-            <li><strong>Shortcuts:</strong> Press <code>1</code> / <code>2</code> / <code>3</code> to switch levels and <code>R</code> to restart.</li>
+            <li><strong>Shortcuts:</strong> Press <code>1</code> / <code>2</code> / <code>3</code> to switch levels, <code>P</code> to pause, and <code>R</code> to restart.</li>
           </ul>
           <div class="btn-row">
             <button id="backToMenuBtn" class="btn btn-secondary" type="button">Back</button>
             <button id="startFromInstructionsBtn" class="btn btn-primary" type="button">Start Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2>Game Paused</h2>
+          <p class="subtitle">Take a break — your progress is saved.</p>
+          <div class="btn-row">
+            <button id="resumeBtn" class="btn btn-primary" type="button">Resume</button>
           </div>
         </div>
       </div>
@@ -70,4 +83,3 @@
   <script src="script.js"></script>
 </body>
 </html>
-
