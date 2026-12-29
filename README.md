@@ -17,3 +17,4 @@ A colorful 2D HTML5 Canvas math puzzle adventure game built with **HTML**, **CSS
 
 ## Running Locally & GitHub Pages
 Open `index.html` directly in any modern browser, or deploy the repository root via **GitHub Pages** (`Settings → Pages → Deploy from branch: main`).
+
