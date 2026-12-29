@@ -376,6 +376,20 @@ const LEVEL_TIME_LIMITS = [60, 75, 90];
 const pauseBtn = document.getElementById("pauseBtn");
 const pauseOverlay = document.getElementById("pauseOverlay");
 const resumeBtn = document.getElementById("resumeBtn");
+const gameOverOverlay = document.getElementById("gameOverOverlay");
+const finalScoreValue = document.getElementById("finalScoreValue");
+const restartLevelBtn = document.getElementById("restartLevelBtn");
+
+function restartCurrentLevel() {
+  isGameOver = false;
+  isPaused = false;
+  if (pauseBtn) pauseBtn.textContent = "Pause";
+  if (pauseOverlay) pauseOverlay.classList.add("hidden");
+  if (gameOverOverlay) gameOverOverlay.classList.add("hidden");
+  loadLevel(currentLevelIndex);
+}
+
+if (restartLevelBtn) restartLevelBtn.addEventListener("click", restartCurrentLevel);
 
 function togglePause() {
   if (!gameStarted || roundWon || isGameOver) return;
@@ -1055,7 +1069,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   if (e.key === "r" || e.key === "R") {
-    loadLevel(currentLevelIndex);
+    restartCurrentLevel();
   }
   if (e.key === "p" || e.key === "P") togglePause();
   if (e.key === "1") loadLevel(0);
@@ -1356,6 +1370,8 @@ function update(dt, t) {
     if (timeRemaining <= 0) {
       timeRemaining = 0;
       isGameOver = true;
+      if (finalScoreValue) finalScoreValue.textContent = String(score);
+      if (gameOverOverlay) gameOverOverlay.classList.remove("hidden");
     }
     updatePlayer(dt);
     updateTiles(dt, t);

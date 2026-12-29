@@ -224,3 +224,19 @@ body {
   border: 1px solid #64748b;
 }
 
+.gameover-card {
+  border-color: #ef4444;
+  box-shadow: 0 20px 48px rgba(239, 68, 68, 0.25);
+}
+
+.gameover-title {
+  color: #f87171 !important;
+}
+
+.final-score-text {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #facc15;
+  margin-bottom: 18px;
+}
+

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Number Bridge</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <main class="game-wrapper">
     <header class="game-header">
@@ -55,11 +57,16 @@
         <div class="overlay-card instructions-card">
           <h2>How to Play</h2>
           <ul class="instructions-list">
-            <li><strong>Move:</strong> Use <code>←</code> / <code>→</code> or <code>A</code> / <code>D</code> to walk across the bridge.</li>
-            <li><strong>Select Tiles:</strong> Press <code>Space</code> / <code>Enter</code> on a tile or click it directly.</li>
-            <li><strong>Target Sum:</strong> Combine the required number of tiles to match the exact target sum without going over.</li>
-            <li><strong>Obstacles:</strong> Avoid moving hazards and skip blocked crates on Level 1. Watch for disappearing tiles on Level 3!</li>
-            <li><strong>Shortcuts:</strong> Press <code>1</code> / <code>2</code> / <code>3</code> to switch levels, <code>P</code> to pause, and <code>R</code> to restart.</li>
+            <li><strong>Move:</strong> Use <code>←</code> / <code>→</code> or <code>A</code> / <code>D</code> to walk
+              across the bridge.</li>
+            <li><strong>Select Tiles:</strong> Press <code>Space</code> / <code>Enter</code> on a tile or click it
+              directly.</li>
+            <li><strong>Target Sum:</strong> Combine the required number of tiles to match the exact target sum without
+              going over.</li>
+            <li><strong>Obstacles:</strong> Avoid moving hazards and skip blocked crates on Level 1. Watch for
+              disappearing tiles on Level 3!</li>
+            <li><strong>Shortcuts:</strong> Press <code>1</code> / <code>2</code> / <code>3</code> to switch levels,
+              <code>P</code> to pause, and <code>R</code> to restart.</li>
           </ul>
           <div class="btn-row">
             <button id="backToMenuBtn" class="btn btn-secondary" type="button">Back</button>
@@ -77,9 +84,21 @@
           </div>
         </div>
       </div>
+
+      <div id="gameOverOverlay" class="overlay hidden">
+        <div class="overlay-card gameover-card">
+          <h2 class="gameover-title">Game Over</h2>
+          <p class="subtitle">Time ran out! Try again to beat this level.</p>
+          <p class="final-score-text">Final Score: <span id="finalScoreValue">0</span></p>
+          <div class="btn-row">
+            <button id="restartLevelBtn" class="btn btn-primary" type="button">Restart Level</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
   <script src="script.js"></script>
 </body>
+
 </html>
